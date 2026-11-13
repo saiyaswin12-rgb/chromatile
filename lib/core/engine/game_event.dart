@@ -3,6 +3,7 @@ import '../model/cell.dart';
 import '../model/chroma_color.dart';
 import '../model/piece.dart';
 import '../model/tray.dart';
+import 'score_calculator.dart';
 
 /// One step of a resolved turn (BUILD_PLAN §2.4). `GameEngine.place` emits
 /// these in rule order inside a `ResolutionResult`; the VFX layer
@@ -334,14 +335,18 @@ final class GemBurst extends GameEvent {
   };
 }
 
-// ── §2.4 steps 8–12 (emitted from S05/S06) ──────────────────────────────────
+// ── §2.4 steps 8–12 ─────────────────────────────────────────────────────────
 
-/// §2.4 step 8: the turn scored [points], making the run total [total].
+/// §2.4 step 8: the turn scored [points] (§2.5), making the run total
+/// [total]. [breakdown] splits the points by source for the score text.
 final class Scored extends GameEvent {
-  const Scored({required this.points, required this.total});
+  const Scored({required this.breakdown, required this.total});
 
-  final int points;
+  final ScoreBreakdown breakdown;
   final int total;
+
+  /// The points this turn added.
+  int get points => breakdown.total;
 
   @override
   String get type => 'scored';
@@ -351,6 +356,7 @@ final class Scored extends GameEvent {
     'type': type,
     'points': points,
     'total': total,
+    'breakdown': breakdown.toJson(),
   };
 }
 

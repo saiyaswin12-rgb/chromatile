@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S04 — GameEngine: resolution steps 1–7   **Phase:** P1   **Status:** done
-**Next action:** Run S05 (Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo).
+**Current session:** S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo   **Phase:** P1   **Status:** done
+**Next action:** Run S06 (PieceGenerator, BotPlayer, determinism).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -10,7 +10,7 @@
 - ✅ S02 — Dependencies, lints, folder layout, test guards, tooling, smoke test (P0.3 P0.5 P0.6 P0.7 P0.8)
 - ✅ S03 — Models, piece catalog, RNG (P1.1 P1.2)
 - ✅ S04 — GameEngine: resolution steps 1–7 (place, fusion, lines, clear, bursts) (P1.3 (part 1))
-- [ ] S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo (P1.3 (part 2) P1.4 P1.6)
+- ✅ S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo (P1.3 (part 2) P1.4 P1.6)
 - [ ] S06 — PieceGenerator, BotPlayer, determinism (P1.5 P1.7 P1.8 (top-up) P1.9)
 - [ ] S06b — Rules simulation & rules gate (P1.10)
 - [ ] S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline (P2.1 P2.7 (skeleton) P2.8)
@@ -63,12 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S04: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
-- `lib/core/engine/`: sealed `GameEvent` (`Placed`, `Recolored`, `Fused`, `LinesCleared` with `ClearedLine` (axis, index, purity, dominantColor, isPrism) and `ClearedCell` (before→after, so stone→cracked is visible), `GemBurst` (gemId, depth, top-left, color, changed cells), `Scored`, `StreakChanged`, `MeterChanged`, `Dealt`, `GameOver`; every event has `toJson` with a `type` key for log hashing). `ResolutionResult` = event list + summary getters derived from the events (`cellsPlaced`, `gemsFused`, `lines`, `linesCleared`, `prismLines`, `gemsBurst`, `maxChainDepth`, `cellsClearedByBursts`, `points`, `isGameOver`) or `.rejected(PlacementRejection)`. Immutable `GameState` (+ `GameMode`, `start`, `copyWith`, JSON, value equality).
-- `GameEngine.place` runs §2.4 steps 1, 2, 4, 5, 6, 7 (each tagged with its spec number). Placement anchor = shape bounding-box top-left; rejection returns the same state (D017). placementId = `turn + 1` (D018). Cleared-once applies across steps 6–7; burst waves in gem-id order (D016).
-- **For S05:** step 3 is a stub that throws `UnimplementedError` for the Prism Piece; steps 8–12 are not run yet — `place` does not touch tray, score, streak, meter, rngState or isOver (it only updates board, turn, nextGemId). Event classes for steps 3 and 8–12 already exist. `GameEngine` is a (non-const) class holding `config`, ready for the undo snapshot.
-- Test helpers: `test/core/engine/engine_test_helpers.dart` (`board()` with an optional placementId digit grid, `stateOf()`, `play()`, `expectBoard()`, `types()`).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 112 passed, 4 skipped (spec placeholders). 47 new engine tests (106 core tests total; P1.8 needs ≥ 70). Mutation check: disabling the two-placement rule or the cleared-once rule fails the intended tests.
+S05: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
+- `GameConfig` (`lib/core/config/game_config.dart`) now holds every §2 number as const-default instance fields with `copyWith` (score table + `lineBaseFor(n)`, `purityFactors[p]`, burst/pristine values, `streakMultipliers` + `streakMultiplierFor`, `missLimit`, meter size and its 3 sources + `bigClearLines`, `dailyMedalThresholds`, `tierBands` (`TierBand`) + `tierBandFor(score)`, `mercyRerolls`, `allFitScoreLimit` 1500, `colorBiasProbability`, `colorBiasSmoothing`). Structural sizes stay static.
+- New in `lib/core/engine/`: `ScoreCalculator` (exact integer basis-point math, one floor, D021) returning `ScoreBreakdown`; `StreakTracker.update`; `PrismMeter.chargeFor/apply` (hold-while-pending rule, D019); `PrismPiece.colorFor` + `fallbackColor`.
+- `GameEngine.place` now runs all 12 §2.4 steps, each tagged. Events: `placed`, `recolored`, `fused`, `linesCleared`, `gemBurst`, `scored` (with breakdown), `streakChanged` (every turn), `meterChanged` (only on charge/fill), `dealt`, `gameOver`. `GameEngine.fitsAnywhere(board, shape)` is the step-12 check (reuse it in the mercy rule). Undo: `place` stores the pre-move state; `undo()` once, `canUndo`, `clearUndo()` (D023).
+- **For S06:** the deal is the placeholder `GameEngine._deal(Rng, prism:)` (uniform shape and color) — replace it with `PieceGenerator` (it needs the post-turn board and score for the tier band, mercy rule and color bias). The Prism Piece goes in `TraySlot.right`; `prismPending` is cleared by the deal. Four S04 tests that asserted exact event lists were updated to include the new step 8–12 events.
+- End ritual: `flutter analyze` 0 issues; `flutter test` 190 passed, 3 skipped (S07/S45 spec placeholders). 78 new tests (scoring rules 40, full turn 26, spec §2 group 12). Mutation check: scoring with the pre-update streak fails the intended test.
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -83,10 +83,10 @@ S04: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 ### Phase 1 — Core Rules Engine (pure Dart)
 - [x] P1.1 Models: `ChromaColor`, `CellKind`, `Cell`, `BoardState`, `PieceShape` (the full catalog from …
 - [x] P1.2 `Rng` (xorshift128+, serializable state).
-- [ ] P1.3 `GameEngine.place` implementing the exact resolution order in §2.4, with `ResolutionResult` …
-- [ ] P1.4 `ScoreCalculator` (§2.5), `StreakTracker` (§2.7), `PrismMeter` and `PrismPiece` (§2.6).
+- [x] P1.3 `GameEngine.place` implementing the exact resolution order in §2.4, with `ResolutionResult` …
+- [x] P1.4 `ScoreCalculator` (§2.5), `StreakTracker` (§2.7), `PrismMeter` and `PrismPiece` (§2.6).
 - [ ] P1.5 `PieceGenerator` (§2.8) with the mercy rule and color weighting.
-- [ ] P1.6 `GameConfig` with every number from §2. Add the §2 asserts to the spec conformance test.
+- [x] P1.6 `GameConfig` with every number from §2. Add the §2 asserts to the spec conformance test.
 - [ ] P1.7 `BotPlayer`: `greedy` (best immediate score) and `heuristic` (score plus board-health features: …
 - [ ] P1.8 Tests (≥ 70): every resolution step, simultaneous row and column clears, fusion scan order, …
 - [ ] P1.9 Determinism test: the same seed and the same moves produce the same event log hash, across 100 …
@@ -169,3 +169,4 @@ S04: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-13 | S02 — P0.3 P0.5 P0.6 P0.7 P0.8 | Steps 1–9 ✅. Deps, strict lints, §8.2 layout, arch and spec guards, Playwright, smoke app on web and Android. Fixed the AdMob start-up crash with the test App ID (D007) and repaired the emulator snapshot. Auto decisions D007–D009. No USER_ACTIONS items. Phase 0 report written. Next: S03. |
 | 2026-11-13 | S03 — P1.1 P1.2 | Steps 1–9 ✅. Immutable models, 37-shape catalog with rotation map, BoardState JSON/ASCII, cross-platform deterministic Rng with seed-42 goldens. Auto decisions D010–D015. No USER_ACTIONS items. Next: S04. |
 | 2026-11-13 | S04 — P1.3 (part 1) | Steps 1–9 ✅. GameEvent hierarchy, ResolutionResult, immutable GameState, GameEngine.place steps 1–2 and 4–7 (validate, place, fusion, line detection with purity, clear with ice/stone, burst BFS). 47 tests. Auto decisions D016–D018. No USER_ACTIONS items. Next: S05. |
+| 2026-11-13 | S05 — P1.3 (part 2) P1.4 P1.6 | Steps 1–9 ✅. GameConfig with all §2 numbers, ScoreCalculator (exact), StreakTracker, PrismMeter, PrismPiece recolor, engine steps 3 and 8–12 with a placeholder deal, Undo; spec §2 conformance group active. 78 new tests. Auto decisions D019–D024. No USER_ACTIONS items. Next: S06. |

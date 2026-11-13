@@ -71,7 +71,9 @@ final class ResolutionResult {
     (deepest, e) => e.depth > deepest ? e.depth : deepest,
   );
 
-  /// Cells changed by Gem Bursts (step 7), over all bursts.
+  /// Cells changed by Gem Bursts (step 7), over all bursts. A stone that
+  /// only cracked counts here; the +5 score counts only removed cells
+  /// (D020, see `ScoreBreakdown.burstCells`).
   int get cellsClearedByBursts =>
       eventsOf<GemBurst>().fold(0, (sum, e) => sum + e.cells.length);
 

@@ -87,7 +87,8 @@ final class GameState {
   /// Consecutive turns without a clear (§2.7).
   final int miss;
 
-  /// Prism Meter charge, 0–2 between turns (§2.4 step 10).
+  /// Prism Meter charge (§2.4 step 10): 0–2 between turns, except that it
+  /// can hold more while a Prism Piece is already pending (D019).
   final int meter;
 
   /// True when the next deal puts the Prism Piece in the right slot.

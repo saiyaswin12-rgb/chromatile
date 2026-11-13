@@ -131,7 +131,7 @@ void main() {
       }
       expect(next.board.filledCount, 4);
       expect(next.turn, 7);
-      expect(types(result), ['placed']);
+      expect(types(result), ['placed', 'scored', 'streakChanged', 'dealt']);
       expect(result.cellsPlaced, 4);
     });
 
@@ -216,7 +216,13 @@ void main() {
         ........
         ........
         ........''');
-      expect(types(result), ['placed', 'fused']);
+      expect(types(result), [
+        'placed',
+        'fused',
+        'scored',
+        'streakChanged',
+        'dealt',
+      ]);
     });
 
     test('3 preset cells plus 1 placed cell fuse', () {
@@ -633,7 +639,15 @@ void main() {
         RR......
         ........''', left: piece(PieceShape.dominoH, ember));
         final (next, result) = play(s, 0, 0);
-        expect(types(result), ['placed', 'linesCleared', 'gemBurst']);
+        expect(types(result), [
+          'placed',
+          'linesCleared',
+          'gemBurst',
+          'scored',
+          'streakChanged',
+          'meterChanged',
+          'dealt',
+        ]);
         final burst = result.eventsOf<GemBurst>().single;
         expect((burst.gemId, burst.depth), (1, 1));
         expect((burst.row, burst.col, burst.color), (0, 2, verdant));
@@ -784,7 +798,16 @@ void main() {
         ........
         ........''', left: piece(PieceShape.mono, ember));
       final (next, result) = play(s, 0, 1);
-      expect(types(result), ['placed', 'fused', 'linesCleared', 'gemBurst']);
+      expect(types(result), [
+        'placed',
+        'fused',
+        'linesCleared',
+        'gemBurst',
+        'scored',
+        'streakChanged',
+        'meterChanged',
+        'dealt',
+      ]);
       final fused = result.eventsOf<Fused>().single;
       final burst = result.eventsOf<GemBurst>().single;
       expect(burst.gemId, fused.gemId);
