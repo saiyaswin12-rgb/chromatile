@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S03 — Models, piece catalog, RNG   **Phase:** P1   **Status:** done
-**Next action:** Run S04 (GameEngine: resolution steps 1–7).
+**Current session:** S04 — GameEngine: resolution steps 1–7   **Phase:** P1   **Status:** done
+**Next action:** Run S05 (Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -9,7 +9,7 @@
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
 - ✅ S02 — Dependencies, lints, folder layout, test guards, tooling, smoke test (P0.3 P0.5 P0.6 P0.7 P0.8)
 - ✅ S03 — Models, piece catalog, RNG (P1.1 P1.2)
-- [ ] S04 — GameEngine: resolution steps 1–7 (place, fusion, lines, clear, bursts) (P1.3 (part 1))
+- ✅ S04 — GameEngine: resolution steps 1–7 (place, fusion, lines, clear, bursts) (P1.3 (part 1))
 - [ ] S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo (P1.3 (part 2) P1.4 P1.6)
 - [ ] S06 — PieceGenerator, BotPlayer, determinism (P1.5 P1.7 P1.8 (top-up) P1.9)
 - [ ] S06b — Rules simulation & rules gate (P1.10)
@@ -63,13 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S03: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
-- Models in `lib/core/model/`: `ChromaColor` (order ember, amber, verdant, tide, orchid; ASCII R/A/V/T/O), `CellKind` (6) + immutable `Cell` (const named ctors, value equality, `recolored`, compact JSON), `BoardState` (flat 64 cells; `cellAt`, `withCell`/`withCells` batch, `row`/`column`/`rows`/`columns`, `isEmpty`, `filledCount`, `colorCounts`, derived `gems`, JSON, `toAscii`/`fromAscii`), `Gem`, `Piece` (+ `Piece.prism()`), `Tray` + `TraySlot` enum (D010). Barrel: `lib/core/core.dart`.
-- **Shape catalog counts (§2.3): 37 shapes — T1 10 (mono, dominoH/V, i3H/V, corner3_a..d, o2), T2 20 (i4H/V, l4_a..h, t4_a..d, s4H/V, z4H/V, rect2x3, rect3x2), T3 7 (i5H/V, o3, bigCorner5_a..d).** Naming details in D011. `rotatedCW` verified against the geometric turn; the catalog is closed under rotation.
-- `GameConfig` exists with structural statics only (boardSize, cellCount, traySize; D012). S05 adds the §2 tunables and the spec-conformance asserts.
-- `Rng` (`lib/core/gen/rng.dart`): xorshift128+ via splitmix64 in 32-bit halves (D014). Goldens for seed 42 (raw hex + `nextInt(100)`) recorded in `test/core/gen/rng_test.dart`; matches a native 64-bit reference (VM-only test) and is identical under dart2js (`tool/rng_web_check.dart` → "RNG WEB CHECK OK" on VM and Node).
-- Note for S04+: `flutter test --platform chrome` stalls on a CanvasKit fetch on this machine; use the dart2js + Node check instead (in CLAUDE.md).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 65 passed, 4 skipped (spec placeholders). 59 of the passing tests are new core tests (P1.8 needs ≥ 70 by S06).
+S04: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
+- `lib/core/engine/`: sealed `GameEvent` (`Placed`, `Recolored`, `Fused`, `LinesCleared` with `ClearedLine` (axis, index, purity, dominantColor, isPrism) and `ClearedCell` (before→after, so stone→cracked is visible), `GemBurst` (gemId, depth, top-left, color, changed cells), `Scored`, `StreakChanged`, `MeterChanged`, `Dealt`, `GameOver`; every event has `toJson` with a `type` key for log hashing). `ResolutionResult` = event list + summary getters derived from the events (`cellsPlaced`, `gemsFused`, `lines`, `linesCleared`, `prismLines`, `gemsBurst`, `maxChainDepth`, `cellsClearedByBursts`, `points`, `isGameOver`) or `.rejected(PlacementRejection)`. Immutable `GameState` (+ `GameMode`, `start`, `copyWith`, JSON, value equality).
+- `GameEngine.place` runs §2.4 steps 1, 2, 4, 5, 6, 7 (each tagged with its spec number). Placement anchor = shape bounding-box top-left; rejection returns the same state (D017). placementId = `turn + 1` (D018). Cleared-once applies across steps 6–7; burst waves in gem-id order (D016).
+- **For S05:** step 3 is a stub that throws `UnimplementedError` for the Prism Piece; steps 8–12 are not run yet — `place` does not touch tray, score, streak, meter, rngState or isOver (it only updates board, turn, nextGemId). Event classes for steps 3 and 8–12 already exist. `GameEngine` is a (non-const) class holding `config`, ready for the undo snapshot.
+- Test helpers: `test/core/engine/engine_test_helpers.dart` (`board()` with an optional placementId digit grid, `stateOf()`, `play()`, `expectBoard()`, `types()`).
+- End ritual: `flutter analyze` 0 issues; `flutter test` 112 passed, 4 skipped (spec placeholders). 47 new engine tests (106 core tests total; P1.8 needs ≥ 70). Mutation check: disabling the two-placement rule or the cleared-once rule fails the intended tests.
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -169,3 +168,4 @@ S03: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-13 | S01 — P0.1 P0.2 P0.4 | Steps 1–10 ✅. Toolchain verified, project scaffolded, memory files and git created, emulator boots. Auto decisions D001–D006. No USER_ACTIONS items. Next: S02. |
 | 2026-11-13 | S02 — P0.3 P0.5 P0.6 P0.7 P0.8 | Steps 1–9 ✅. Deps, strict lints, §8.2 layout, arch and spec guards, Playwright, smoke app on web and Android. Fixed the AdMob start-up crash with the test App ID (D007) and repaired the emulator snapshot. Auto decisions D007–D009. No USER_ACTIONS items. Phase 0 report written. Next: S03. |
 | 2026-11-13 | S03 — P1.1 P1.2 | Steps 1–9 ✅. Immutable models, 37-shape catalog with rotation map, BoardState JSON/ASCII, cross-platform deterministic Rng with seed-42 goldens. Auto decisions D010–D015. No USER_ACTIONS items. Next: S04. |
+| 2026-11-13 | S04 — P1.3 (part 1) | Steps 1–9 ✅. GameEvent hierarchy, ResolutionResult, immutable GameState, GameEngine.place steps 1–2 and 4–7 (validate, place, fusion, line detection with purity, clear with ice/stone, burst BFS). 47 tests. Auto decisions D016–D018. No USER_ACTIONS items. Next: S05. |

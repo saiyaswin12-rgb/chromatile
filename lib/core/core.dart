@@ -5,6 +5,10 @@
 library;
 
 export 'config/game_config.dart';
+export 'engine/game_engine.dart';
+export 'engine/game_event.dart';
+export 'engine/game_state.dart';
+export 'engine/resolution_result.dart';
 export 'gen/rng.dart';
 export 'model/board_state.dart';
 export 'model/cell.dart';
