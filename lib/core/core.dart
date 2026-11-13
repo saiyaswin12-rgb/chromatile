@@ -4,5 +4,15 @@
 /// `dart:io`; `test/arch/pure_core_test.dart` enforces this.
 library;
 
+export 'config/game_config.dart';
+export 'gen/rng.dart';
+export 'model/board_state.dart';
+export 'model/cell.dart';
+export 'model/chroma_color.dart';
+export 'model/gem.dart';
+export 'model/piece.dart';
+export 'model/piece_shape.dart';
+export 'model/tray.dart';
+
 /// Version of the core rules package. Bumped when rule semantics change.
 const String coreRulesVersion = '0.1.0';

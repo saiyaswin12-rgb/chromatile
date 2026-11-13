@@ -26,6 +26,7 @@ foreach ($v in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME',
 | Test | `flutter test` |
 | Analyze | `flutter analyze` (must be 0 issues) |
 | Capture screenshots (§9.2) | `cd tool; npm run capture` (from S07: `tool/screenshots/capture.mjs`) |
+| Rng web determinism check | `dart compile js -o build/rng_web_check.js tool/rng_web_check.dart; node build/rng_web_check.js` (`flutter test --platform chrome` stalls on a CanvasKit fetch here) |
 | Simulate rules (P1.10) | `dart run tool/simulate.dart` (from S06b) |
 | Profile build | `flutter run --profile` |
 
