@@ -57,3 +57,8 @@ docs/         screenshots/<phase>/, reports/<phase>.md
 - Visual work passes the §9 protocol (capture, view, score) before it is done.
 - No secrets in git (keystores, key.properties, real ad/IAP IDs, Firebase configs).
 - Commit at the end of every session: `S<NN>: <summary>`. Never push.
+
+## Emulator gotchas (found in S02)
+- `adb emu kill` **saves the current state to the `default_boot` snapshot**. If the guest's system_server has died (`adb shell service check activity` → "not found", launcher-only screen, apps never start), a quick boot restores the broken state: cold-boot once with `-no-snapshot-load`, let it settle, then `adb emu kill` saves a healthy snapshot.
+- Take screenshots from PowerShell with `cmd /c "D:\dev\android-sdk\platform-tools\adb.exe exec-out screencap -p > out.png"`. In Git Bash, `exec-out` redirection hung.
+- After `am start`, wait until `dumpsys window | Select-String mCurrentFocus` shows `chromatile` before capturing. Check `adb logcat -d | Select-String AndroidRuntime` for crashes.

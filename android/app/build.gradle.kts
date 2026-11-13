@@ -27,6 +27,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // AdMob App ID (google_mobile_ads aborts start-up without one). Default is
+        // Google's official TEST App ID (BUILD_PLAN §0.6, DECISIONS D007). S48 reads
+        // the real ID from a git-ignored secrets file; override with -PadmobAppId=...
+        manifestPlaceholders["admobAppId"] =
+            (project.findProperty("admobAppId") as String?)
+                ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
     buildTypes {

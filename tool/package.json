@@ -1,0 +1,13 @@
+{
+  "name": "chromatile-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chromatile dev tools: screenshot capture (Playwright) and audio synth.",
+  "type": "module",
+  "scripts": {
+    "capture": "node screenshots/capture.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.0"
+  }
+}

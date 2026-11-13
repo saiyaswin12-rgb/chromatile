@@ -1,13 +1,13 @@
 # Progress
-**Current session:** S01 — Tool check & install, project creation, memory files   **Phase:** P0   **Status:** done
-**Next action:** Run S02 (Dependencies, lints, folder layout, test guards, tooling, smoke test)
+**Current session:** S02 — Dependencies, lints, folder layout, test guards, tooling, smoke test   **Phase:** P0   **Status:** done
+**Next action:** Run S03 (Models, piece catalog, RNG). Phase 0 is complete; its report is in `docs/reports/P0.md`.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
 
 ## Session checklist   (✅ done · ⏸ done except deferred user steps · ⚠️ partial · [ ] not started)
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
-- [ ] S02 — Dependencies, lints, folder layout, test guards, tooling, smoke test (P0.3 P0.5 P0.6 P0.7 P0.8)
+- ✅ S02 — Dependencies, lints, folder layout, test guards, tooling, smoke test (P0.3 P0.5 P0.6 P0.7 P0.8)
 - [ ] S03 — Models, piece catalog, RNG (P1.1 P1.2)
 - [ ] S04 — GameEngine: resolution steps 1–7 (place, fusion, lines, clear, bursts) (P1.3 (part 1))
 - [ ] S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo (P1.3 (part 2) P1.4 P1.6)
@@ -63,23 +63,27 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S01: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅ · step 10 ✅
-- Toolchain: Flutter 3.50.0 / Dart 3.14.0, Temurin 17.0.21, Node 24.16.0, Git 2.55.0, adb 37.0.1. `flutter doctor`: Flutter, Android toolchain (all licenses accepted), Chrome ✓; Visual Studio ✗ (expected).
-- Project created with `flutter create` (android, ios, web); BUILD_PLAN.md, SESSIONS.md and run-sessions.ps1 were unchanged (hash check).
-- Emulator `chromatile_pixel` exists and boots in ~45 s with WHPX; `flutter devices` lists `emulator-5554`. `flutter emulators --launch` returned without keeping the emulator running, so it was started directly with `emulator.exe -avd …` (noted in CLAUDE.md). The emulator was stopped at the end of the session.
-- No git identity existed, so a repo-local one was set (D005).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 1/1 green (template widget test, replaced in S02).
+S02: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
+- The work was resumed from an interrupted, uncommitted earlier S02 attempt (steps 1–7 and the web screenshot were already on disk). Each step was re-checked rather than redone.
+- Deps (step 1): flame 1.38, flame_audio 2.12, flutter_riverpod 3.5, shared_preferences, path_provider, in_app_purchase 3.3, google_mobile_ads 9.2, sensors_plus 7.1, share_plus 13.3, crypto 3.0; dev: flutter_lints 6, test 1.32, path (D008). No Firebase (S49).
+- Lints (step 2): the 5 P0.3 rules plus strict-casts/strict-raw-types (D008). Gradle: `-Xmx3g`, `workers.max=4`.
+- Layout (step 3): every §8.2 folder exists with a one-line README.md. `lib/core/core.dart` is the dummy core file.
+- Guards (steps 4–5): `test/arch/pure_core_test.dart` (scanner plus self-tests); `test/spec/spec_conformance_test.dart` has 4 skipped placeholders (S05, S07, S07, S45).
+- Tooling (step 6): `tool/package.json` (`npm run capture` → `screenshots/capture.mjs`, written in S07); Playwright Chromium in `D:\dev\ms-playwright`.
+- Smoke app (step 7): `WidgetsApp` root (D009), `#0A0718` background, centered "Chromatile".
+- Step 8: `docs/screenshots/P0/smoke_web.png` and `smoke_android.png` are captured and viewed; both show the expected screen. On Android the app **crashed at start-up** because `google_mobile_ads` needs an AdMob App ID. Fixed with Google's test App ID through a Gradle manifest placeholder (D007). The emulator was also broken at the start (system_server dead, and the bad state saved into the quick-boot snapshot). A cold boot fixed it and a healthy snapshot is now saved (gotchas noted in CLAUDE.md).
+- End ritual: `flutter analyze` 0 issues; `flutter test` 6 passed, 4 skipped (spec placeholders). Emulator stopped; Gradle daemon stopped.
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
 - [x] P0.2 Use the §0.6 org (`com.chromatilestudio`). Run `flutter create --org com.chromatilestudio` …
-- [ ] P0.3 Add the dependencies from §8.1, the strict `analysis_options.yaml` (flutter_lints plus …
+- [x] P0.3 Add the dependencies from §8.1, the strict `analysis_options.yaml` (flutter_lints plus …
 - [x] P0.4 Create `CLAUDE.md`, `PROGRESS.md` (§11.1, with all task IDs from §10), `DECISIONS.md` …
-- [ ] P0.5 Write `test/arch/pure_core_test.dart`, which fails if `lib/core/**` imports `package:flutter` …
-- [ ] P0.6 Write a `test/spec/spec_conformance_test.dart` skeleton and fill in the §3.2/§3.3 token …
-- [ ] P0.7 `npm init` in `tool/` and install Playwright (Chromium only).
-- [ ] P0.8 Smoke test: the app runs on Chrome and on the Android emulator showing a `bgDeep` screen with …
+- [x] P0.5 Write `test/arch/pure_core_test.dart`, which fails if `lib/core/**` imports `package:flutter` …
+- [x] P0.6 Write a `test/spec/spec_conformance_test.dart` skeleton and fill in the §3.2/§3.3 token …
+- [x] P0.7 `npm init` in `tool/` and install Playwright (Chromium only).
+- [x] P0.8 Smoke test: the app runs on Chrome and on the Android emulator showing a `bgDeep` screen with …
 ### Phase 1 — Core Rules Engine (pure Dart)
 - [ ] P1.1 Models: `ChromaColor`, `CellKind`, `Cell`, `BoardState`, `PieceShape` (the full catalog from …
 - [ ] P1.2 `Rng` (xorshift128+, serializable state).
@@ -166,3 +170,4 @@ S01: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | Date | Tasks | Notes |
 |---|---|---|
 | 2026-11-13 | S01 — P0.1 P0.2 P0.4 | Steps 1–10 ✅. Toolchain verified, project scaffolded, memory files and git created, emulator boots. Auto decisions D001–D006. No USER_ACTIONS items. Next: S02. |
+| 2026-11-13 | S02 — P0.3 P0.5 P0.6 P0.7 P0.8 | Steps 1–9 ✅. Deps, strict lints, §8.2 layout, arch and spec guards, Playwright, smoke app on web and Android. Fixed the AdMob start-up crash with the test App ID (D007) and repaired the emulator snapshot. Auto decisions D007–D009. No USER_ACTIONS items. Phase 0 report written. Next: S03. |
