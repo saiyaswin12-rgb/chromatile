@@ -1,0 +1,59 @@
+**Before doing anything: read BUILD_PLAN.md §0, PROGRESS.md and DECISIONS.md, then your session block in SESSIONS.md.**
+
+# Chromatile — Claude Code guide
+
+- `BUILD_PLAN.md` = the spec (WHAT). `SESSIONS.md` = the execution plan (HOW/WHEN). Both are locked under BUILD_PLAN §0.
+- Memory files: `PROGRESS.md`, `DECISIONS.md`, `USER_ACTIONS.md`, `FEEDBACK.md`, `ASSETS_LICENSES.md`. The files are the memory — re-read them after any context compaction.
+- Autonomous mode (§0.5): never ask the user; use §0.6 defaults and the §0.5 decision policy, log choices in DECISIONS.md as `auto`. Stop only at human gates (after S13, S18, S24, S27) or §0.5 hard stops.
+
+## Environment (Windows 11, PowerShell; BUILD_PLAN §0.7)
+If a tool is not found, reload PATH/env in the shell first:
+```powershell
+$env:Path = [Environment]::GetEnvironmentVariable('Path','User') + ';' + [Environment]::GetEnvironmentVariable('Path','Machine')
+foreach ($v in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME','PUB_CACHE','GRADLE_USER_HOME','PLAYWRIGHT_BROWSERS_PATH','npm_config_cache') { Set-Item "env:$v" ([Environment]::GetEnvironmentVariable($v,'User')) }
+```
+- Always use the SDK adb: `D:\dev\android-sdk\platform-tools\adb.exe`.
+- Never run two heavy jobs at once (Gradle build / emulator boot / web release build). After Android builds: `cd android; .\gradlew --stop`.
+- Never put caches or builds on C:.
+
+## Commands
+| Task | Command |
+|---|---|
+| Run web (main iteration target) | `flutter run -d chrome` |
+| Boot emulator | `Start-Process D:\dev\android-sdk\emulator\emulator.exe -ArgumentList '-avd','chromatile_pixel','-no-boot-anim','-gpu','host' -WindowStyle Hidden`, then poll `adb shell getprop sys.boot_completed` (≈45 s) and wait until `adb shell uptime` load < 6. (In S01, `flutter emulators --launch chromatile_pixel` returned without leaving an emulator running in the non-interactive shell; use the direct command.) |
+| Run Android | `flutter run -d emulator-5554` |
+| Stop emulator | `D:\dev\android-sdk\platform-tools\adb.exe emu kill` |
+| Test | `flutter test` |
+| Analyze | `flutter analyze` (must be 0 issues) |
+| Capture screenshots (§9.2) | `cd tool; npm run capture` (from S07: `tool/screenshots/capture.mjs`) |
+| Simulate rules (P1.10) | `dart run tool/simulate.dart` (from S06b) |
+| Profile build | `flutter run --profile` |
+
+## Architecture map (BUILD_PLAN §8.2)
+```
+lib/
+  main.dart, app.dart
+  core/       PURE DART ONLY (no flutter/flame/dart:ui/dart:io — enforced by test/arch/pure_core_test.dart)
+    config/game_config.dart        ← every gameplay number (single source)
+    model/  engine/  gen/  levels/  bot/
+  game/       Flame: chromatile_game, board/tray components, drag_controller, vfx/
+  theme/      tokens.dart (visual values), motion.dart (timings), typography.dart, skins/
+  ui/         kit/ (glass UI, no Material visuals), screens/
+  services/   save, store (IStoreService), ads (IAdService), analytics, audio, haptics, remote config,
+              monetization_config.dart (ads & IAP values)
+  debug/      scene_harness.dart (deterministic scenes for screenshots)
+shaders/      *.frag
+assets/       fonts/, audio/, levels/
+tool/         simulate.dart, level_gen.dart, level_validate.dart, economy_sim.dart, screenshots/, audio/
+test/         core/, game/, ui/, spec/spec_conformance_test.dart, arch/pure_core_test.dart
+docs/         screenshots/<phase>/, reports/<phase>.md
+```
+
+## Conventions
+- Spec values live in exactly one place each: `game_config.dart`, `tokens.dart`, `motion.dart`, `monetization_config.dart`; `test/spec/spec_conformance_test.dart` asserts them against BUILD_PLAN.
+- Use the glossary names in BUILD_PLAN §8.3 exactly (`BoardState`, `Cell`, `PieceShape`, `GameEngine`, `ResolutionResult`, `GameEvent`, `Rng`, `Tokens`, `Motion`, `SceneHarness`, …). No synonyms.
+- `GameState` is immutable; `GameEngine.place(state, slot, row, col)` → `(newState, ResolutionResult)`. Same seed + same moves ⇒ identical event log.
+- No placeholder visuals from Phase 2 on; no default Material look on screen (§3.9).
+- Visual work passes the §9 protocol (capture, view, score) before it is done.
+- No secrets in git (keystores, key.properties, real ad/IAP IDs, Firebase configs).
+- Commit at the end of every session: `S<NN>: <summary>`. Never push.
