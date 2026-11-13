@@ -12,13 +12,15 @@
   powershell -ExecutionPolicy Bypass -File .\run-sessions.ps1 -PermissionMode bypassPermissions
 #>
 param(
-    [int]$MaxSessions = 60,                 # safety cap on loop iterations
+    [int]$MaxSessions = 80,                 # safety cap on loop iterations (usage-limit waits don't count)
     [string]$StopAfter = "",                # e.g. "S13" - stop once this session completes
     [ValidateSet("auto", "acceptEdits", "bypassPermissions", "dontAsk")]
     [string]$PermissionMode = "auto",
     [string]$Model = "",                    # optional, e.g. "opus"
     [int]$RetryDelayMinutes = 15,           # wait before retrying a crashed/limited run
-    [int]$MaxRetries = 4
+    [int]$MaxRetries = 4,
+    [int]$NoMarkerWaitMinutes = 5,          # wait before re-running a session whose reply had no SESSION_RESULT line
+    [int]$MaxNoMarker = 6                   # stop after this many marker-less runs in a row
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,13 +45,47 @@ SESSION_RESULT: S<NN> GATE         (S<NN> is done and committed; its human gate 
 SESSION_RESULT: S<NN> PARTIAL      (progress committed and "Resume S<NN> at step X" written; needs another run)
 SESSION_RESULT: S<NN> BLOCKED      (a hard stop as defined by BUILD_PLAN; nothing more can be done unattended)
 SESSION_RESULT: ALL_DONE           (every session block, S01-S54 and S06b, was already complete before you started)
+
+IMPORTANT: an automated script parses your reply. The SESSION_RESULT line is mandatory, must be plain text (no markdown, no code block), and must be the very last line - even after your summary. A reply without it is treated as a failure.
 '@
+
+function Get-GitHead { try { return ((git rev-parse HEAD 2>$null) -join '') } catch { return '' } }
+function Get-GitSubject { try { return ((git log -1 --format=%s 2>$null) -join '') } catch { return '' } }
 
 function Exclude-LogsFromGit {
     $exclude = Join-Path $PSScriptRoot ".git\info\exclude"
     if ((Test-Path $exclude) -and -not (Select-String -Path $exclude -SimpleMatch ".session-logs/" -Quiet)) {
         Add-Content -Path $exclude -Value ".session-logs/"
     }
+}
+
+# If the output is a usage-limit message (and not a real session reply), return how many
+# seconds to wait: until the stated reset time + 5 min, or 30 min if the time can't be parsed.
+# Returns 0 when the output is not a limit message.
+function Get-LimitWaitSeconds([string]$text) {
+    if ($text -match 'SESSION_RESULT:') { return 0 }
+    if ($text -notmatch "(?i)(hit your|reached your|usage)\s.{0,40}limit") { return 0 }
+    $wait = 30 * 60
+    if ($text -match '(?i)resets\s+(?:at\s+)?([^\(\r\n·]+?)\s*(?:\(|$)') {
+        $s = ($Matches[1].Trim() -replace '(?i)\s+at\s+', ' ' -replace ',', '' -replace '\s+', ' ').ToUpperInvariant()
+        $s = $s -replace '\s+(AM|PM)$', '$1'
+        $now = Get-Date
+        $culture = [Globalization.CultureInfo]::InvariantCulture
+        foreach ($f in 'h:mmtt', 'htt', 'H:mm', 'MMM d h:mmtt', 'MMM d htt', 'MMM d yyyy h:mmtt', 'MMM d yyyy htt') {
+            $dt = [datetime]::MinValue
+            if ([datetime]::TryParseExact($s, $f, $culture, [Globalization.DateTimeStyles]::AllowWhiteSpaces, [ref]$dt)) {
+                if ($f -notmatch 'MMM') {
+                    $dt = $now.Date.Add($dt.TimeOfDay)
+                    if ($dt -le $now) { $dt = $dt.AddDays(1) }
+                } elseif ($f -notmatch 'yyyy' -and $dt -lt $now.AddDays(-1)) {
+                    $dt = $dt.AddYears(1)
+                }
+                $wait = [int]($dt - $now).TotalSeconds + 300
+                break
+            }
+        }
+    }
+    return [Math]::Max(300, [Math]::Min($wait, 8 * 24 * 3600))
 }
 
 function Invoke-OneSession([int]$n) {
@@ -71,10 +107,19 @@ $lastId = ""; $sameCount = 0; $noMarker = 0
 for ($i = 1; $i -le $MaxSessions; $i++) {
     Exclude-LogsFromGit
 
-    # Run, retrying on CLI failures (usage limits, network, crashes)
+    $headBefore = (Get-GitHead)
+
+    # Run, waiting out usage limits (unlimited) and retrying other CLI failures (network, crashes)
     $attempt = 0
     do {
         $r = Invoke-OneSession $i
+        $limitWait = Get-LimitWaitSeconds $r.Output
+        if ($limitWait -gt 0) {
+            $until = (Get-Date).AddSeconds($limitWait)
+            Write-Host ("Usage limit hit - waiting until {0} ({1} min), then continuing..." -f $until.ToString("yyyy-MM-dd HH:mm"), [math]::Round($limitWait / 60)) -ForegroundColor Yellow
+            Start-Sleep -Seconds $limitWait
+            continue
+        }
         if ($r.Code -eq 0) { break }
         $attempt++
         if ($attempt -gt $MaxRetries) { Write-Host "claude exited $($r.Code) $attempt times - stopping." -ForegroundColor Red; exit 1 }
@@ -84,9 +129,18 @@ for ($i = 1; $i -le $MaxSessions; $i++) {
 
     $m = [regex]::Matches($r.Output, 'SESSION_RESULT:\s*(ALL_DONE|(S\d{2}[a-z]?)\s+(COMPLETE|PARTIAL|BLOCKED|GATE))')
     if ($m.Count -eq 0) {
+        $headAfter = (Get-GitHead)
+        if ($headAfter -and $headAfter -ne $headBefore) {
+            $subject = (Get-GitSubject)
+            Write-Host "No SESSION_RESULT marker, but the session committed '$subject' - treating it as progress and continuing." -ForegroundColor Yellow
+            $noMarker = 0
+            continue
+        }
         $noMarker++
-        Write-Host "No SESSION_RESULT marker found ($noMarker/2). See $($r.Log)" -ForegroundColor Yellow
-        if ($noMarker -ge 2) { Write-Host "Stopping." -ForegroundColor Red; exit 1 }
+        Write-Host "No SESSION_RESULT marker found ($noMarker/$MaxNoMarker). See $($r.Log)" -ForegroundColor Yellow
+        if ($noMarker -ge $MaxNoMarker) { Write-Host "Stopping." -ForegroundColor Red; exit 1 }
+        Write-Host "Waiting $NoMarkerWaitMinutes min, then running again (PROGRESS.md decides what runs next)..." -ForegroundColor Yellow
+        Start-Sleep -Seconds ($NoMarkerWaitMinutes * 60)
         continue
     }
     $noMarker = 0
