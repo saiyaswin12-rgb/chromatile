@@ -70,6 +70,20 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Bundled fonts (BUILD_PLAN §3.8; licenses in ASSETS_LICENSES.md). Unbounded
+  # is variable: lib/theme/typography.dart selects 600 and 800 on its wght
+  # axis with fontVariations.
+  fonts:
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded-Variable.ttf
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Outfit-SemiBold.ttf
+          weight: 600
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

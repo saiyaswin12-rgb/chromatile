@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S06b — Rules simulation & rules gate   **Phase:** P1   **Status:** done (Phase 1 complete)
-**Next action:** Run S07 (Design tokens, fonts, motion constants, scene harness & capture pipeline).
+**Current session:** S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline   **Phase:** P2   **Status:** done
+**Next action:** Run S08 (Living Sky background, P2.2).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -13,7 +13,7 @@
 - ✅ S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo (P1.3 (part 2) P1.4 P1.6)
 - ✅ S06 — PieceGenerator, BotPlayer, determinism (P1.5 P1.7 P1.8 (top-up) P1.9)
 - ✅ S06b — Rules simulation & rules gate (P1.10)
-- [ ] S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline (P2.1 P2.7 (skeleton) P2.8)
+- ✅ S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline (P2.1 P2.7 (skeleton) P2.8)
 - [ ] S08 — Living Sky background (P2.2)
 - [ ] S09 — Candied Glass block skin & SkinAtlas (P2.3)
 - [ ] S10 — Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion (P2.4)
@@ -63,13 +63,15 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S06b: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
-- `tool/simulate.dart` (isolate pool ≤ 4; `--bot/--games/--color/--set/--weights/--label/--out/--trace`), `tool/sim_report.dart` (markdown tables + target check, including the color on/off target), `tool/sim_chart.mjs` (Playwright histogram PNG). Metric definitions: D032.
-- **Result (10,000 games per bot, final rules):** 7 of 8 P1.10 targets met; "color must be strategy" +51.5% median score. **Gap recorded:** median Gems formed 22 vs 2–6 (D031: levers (a)–(c) simulated and none helped without breaking another target; (d)'s condition no longer holds; (e) moves the wrong way).
-- **Applied tuning (D030):** Gem Burst 150 → 100 per gem, burst cells +5 → +3, tier table 0.50/0.42/0.08 · 0.30/0.50/0.20 · 0.20/0.50/0.30. Updated BUILD_PLAN §2.5/§2.8, `GameConfig`, the conformance test and 5 test expectations (recomputed by hand). **Determinism hashes re-recorded**; VM and dart2js checks OK.
-- Reports: `docs/reports/P1_rules_sim.md` (+ `P1_rules_sim.png`), `docs/reports/P1.md` (phase report), `docs/reports/P1_sample_logs.md` regenerated on the final rules. Step 7: 3 games read turn by turn (traces in `build/sim/`, not committed); a Gem from two pieces, purity 6/7 clears and Prism Piece arrivals all confirmed.
-- **Findings for S23/S24:** Gems too common (~1 per 4 placements); the bot wastes Prism Pieces on rows with nothing to recolor (Prism numbers are a lower bound); the 3+ line meter source almost never fires.
-- End ritual: `flutter analyze` 0 issues; `flutter test` 253 passed, 3 skipped (S07/S45 placeholders).
+S07: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
+- `lib/theme/tokens.dart` (`Tokens`, `ChromaSwatch {base, light, dark, glow}`, `Tokens.swatch(color)`, `Tokens.surfaces`): every §3.2/§3.3 color plus every visual number of §3.4–§3.7 and §6 (D034). `lib/theme/motion.dart` (`Motion`): every §4 timing/curve/spring plus ambient periods; helpers `shakeFor`, `burstHitstopFor`, `countUpFor`.
+- Fonts: Unbounded (variable, wght via `fontVariations`, D033) and Outfit 400/600 static, in `assets/fonts/` with OFL texts, registered in pubspec, logged in ASSETS_LICENSES.md with hashes. `lib/theme/typography.dart`: `Typography` styles + `FixedDigitText`.
+- Conformance: the §3 tokens and §4 motion groups are active (16 tests); only §7 is still skipped (S45).
+- `lib/debug/scene_harness.dart`: `SceneRequest.resolve`, `SceneClock` (**every animated system must read time via `SceneClock.now(running)`**), `SceneHarness.scenes` registry + `seed`, `SceneHost` (sets `window.chromatileSceneReady` on web). Scene `tokens_swatch` (`lib/debug/scenes/`). `ChromatileApp.fromEnvironment()` routes to scenes; the placeholder home now uses Tokens/Typography (it had pure #FFFFFF text).
+- `tool/screenshots/capture.mjs` + `scenes.json` (D035): build or reuse `build/web`, serve, capture 1080×2400 + 360×800, deuteranopia copy, contact sheet. Captured and **viewed**: `docs/screenshots/P2/tokens_swatch{,_small,_deut}.png`, `contact_P2.png`. Colors match the spec, both fonts render, weights 400/600/800 are distinct on web, fixed-width digits align.
+- **Finding for S09 / S13 (readability):** under deuteranopia, ember/amber/verdant collapse to olive-yellows (separated only by lightness) and tide/orchid to near-identical blues; `danger` ≈ `goldDeep`. The §2.2 glyphs and lightness/shape cues in the block skin will carry color identity for these players.
+- Widget tests that measure text must call `loadRealFonts()` (`test/ui/real_fonts.dart`): the test engine's default font has 1-em-wide glyphs and reports false overflows.
+- End ritual: `flutter analyze` 0 issues; `flutter test` 277 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -93,14 +95,14 @@ S06b: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step
 - [x] P1.9 Determinism test: the same seed and the same moves produce the same event log hash, across 100 …
 - [x] P1.10 Rules simulation gate (S06b), run **before any visual work** so that a broken core loop is …
 ### Phase 2 — Visual Foundation (the look gets locked here)
-- [ ] P2.1 `tokens.dart`, `motion.dart`, `typography.dart` (bundle Unbounded and Outfit). Complete the …
+- [x] P2.1 `tokens.dart`, `motion.dart`, `typography.dart` (bundle Unbounded and Outfit). Complete the …
 - [ ] P2.2 `sky.frag` Living Sky background with motes and parallax (§3.7), plus the reduce-motion variant.
 - [ ] P2.3 `BlockSkin` interface and the `candyGlass` skin (all 7 layers from §3.4), with `SkinAtlas` baking.
 - [ ] P2.4 `caustic.frag` shimmer, `gem_sweep.frag` for the Gem crystal (§3.5), and `dispersion.frag` for …
 - [ ] P2.5 Board slab, rim light, outer glow and empty wells (§3.6). Render ice, stone and cracked stone …
 - [ ] P2.6 UI kit (§6.1): GlassButton, GlassPanel, ChromaIcon set, CoinCounter, Toggle, Slider.
 - [ ] P2.7 `SceneHarness` with the scenes `board_empty`, `board_midgame` (all 5 colors, 2 gems, ice and …
-- [ ] P2.8 `capture.mjs` (§9.2), including a deuteranopia simulation pass and the contact sheet.
+- [x] P2.8 `capture.mjs` (§9.2), including a deuteranopia simulation pass and the contact sheet.
 - [ ] P2.9 Run the §9.3 self-review and iterate until every score is ≥ 4.
 ### Phase 3 — Playable Classic (with real visuals)
 - [ ] P3.1 `ChromatileGame` (Flame) wiring the engine to `BoardComponent` and `TrayComponent`.
@@ -173,3 +175,4 @@ S06b: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step
 | 2026-11-13 | S05 — P1.3 (part 2) P1.4 P1.6 | Steps 1–9 ✅. GameConfig with all §2 numbers, ScoreCalculator (exact), StreakTracker, PrismMeter, PrismPiece recolor, engine steps 3 and 8–12 with a placeholder deal, Undo; spec §2 conformance group active. 78 new tests. Auto decisions D019–D024. No USER_ACTIONS items. Next: S06. |
 | 2026-11-14 | S06 — P1.5 P1.7 P1.8 (top-up) P1.9 | Steps 1–8 ✅. Resumed uncommitted S06 work: PieceGenerator (mercy rule, color bias, Prism slot, Daily seed), generator wired into the engine with `newGame`/`preview`, BotPlayer greedy + heuristic (weights calibrated, color weights marked), 100-game determinism hashes verified on VM and dart2js (canonical event-log JSON), sample logs report. 63 new tests (253 total). Auto decisions D025–D029. No USER_ACTIONS items. Next: S06b. |
 | 2026-11-14 | S06b — P1.10 | Steps 1–9 ✅. Simulator + report tools; 10,000 games per bot; 7/8 targets met, color is strategy (+51.5%); tuned Gem Burst points, burst-cell points and the tier table (D030), determinism hashes re-recorded; Gem-count target missed with no lever able to fix it, gap recorded (D031). P1.md and P1_rules_sim.md written. Auto decisions D030–D032. No USER_ACTIONS items. Phase 1 done. Next: S07. |
+| 2026-11-14 | S07 — P2.1 P2.7 (skeleton) P2.8 | Steps 1–9 ✅. Tokens, Motion, Typography + FixedDigitText, Unbounded (variable) and Outfit fonts with licenses, conformance §3/§4 groups (16 tests), scene harness with SceneClock and the web ready flag, `tokens_swatch` scene, Playwright capture pipeline (two sizes, deuteranopia pass, contact sheet), captures viewed. Auto decisions D033–D035. No USER_ACTIONS items. Next: S08. |

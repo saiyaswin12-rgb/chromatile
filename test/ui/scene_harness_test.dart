@@ -1,0 +1,104 @@
+import 'package:chromatile/app.dart';
+import 'package:chromatile/debug/scene_harness.dart';
+import 'package:chromatile/debug/scenes/tokens_swatch.dart';
+import 'package:chromatile/theme/typography.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'real_fonts.dart';
+
+void main() {
+  setUpAll(loadRealFonts);
+  tearDown(() => SceneClock.freeze(null));
+
+  group('SceneRequest.resolve', () {
+    test('reads ?scene=&t= from the URL', () {
+      final r = SceneRequest.resolve(
+        url: Uri.parse('http://localhost:8080/?scene=tokens_swatch&t=120'),
+      );
+      expect(
+        r,
+        const SceneRequest('tokens_swatch', Duration(milliseconds: 120)),
+      );
+    });
+
+    test('t defaults to 0 and negative t is clamped', () {
+      expect(
+        SceneRequest.resolve(url: Uri.parse('http://x/?scene=a'))!.t,
+        Duration.zero,
+      );
+      expect(
+        SceneRequest.resolve(url: Uri.parse('http://x/?scene=a&t=-5'))!.t,
+        Duration.zero,
+      );
+    });
+
+    test('no scene means the normal app', () {
+      expect(SceneRequest.resolve(url: Uri.parse('http://x/')), isNull);
+      expect(SceneRequest.resolve(url: Uri.parse('http://x/?scene=')), isNull);
+    });
+  });
+
+  test('SceneClock freezes time', () {
+    const running = Duration(seconds: 9);
+    expect(SceneClock.now(running), running);
+    SceneClock.freeze(const Duration(milliseconds: 150));
+    expect(SceneClock.isFrozen, isTrue);
+    expect(SceneClock.now(running), const Duration(milliseconds: 150));
+    SceneClock.freeze(null);
+    expect(SceneClock.now(running), running);
+  });
+
+  for (final size in const [Size(360, 800), Size(1080 / 3, 2400 / 3)]) {
+    testWidgets('tokens_swatch renders without overflow at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        const ChromatileApp(
+          scene: SceneRequest('tokens_swatch', Duration.zero),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(TokensSwatchScene), findsOneWidget);
+      expect(find.text('CHROMATILE'), findsOneWidget);
+      expect(find.byType(FixedDigitText), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+      expect(SceneClock.frozen, Duration.zero);
+    });
+  }
+
+  testWidgets('an unknown scene says so instead of crashing', (tester) async {
+    await tester.pumpWidget(
+      const ChromatileApp(scene: SceneRequest('nope', Duration.zero)),
+    );
+    await tester.pump();
+    expect(find.textContaining('Unknown scene "nope"'), findsOneWidget);
+  });
+
+  testWidgets('FixedDigitText gives every digit the same width', (
+    tester,
+  ) async {
+    final style = Typography.score;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FixedDigitText('111', key: const Key('a'), style: style),
+              FixedDigitText('888', key: const Key('b'), style: style),
+            ],
+          ),
+        ),
+      ),
+    );
+    final a = tester.getSize(find.byKey(const Key('a')));
+    final b = tester.getSize(find.byKey(const Key('b')));
+    expect(a.width, b.width);
+    expect(a.width, closeTo(3 * FixedDigitText.digitWidth(style), 0.01));
+  });
+}

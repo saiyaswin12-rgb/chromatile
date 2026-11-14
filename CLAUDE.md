@@ -25,7 +25,7 @@ foreach ($v in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME',
 | Stop emulator | `D:\dev\android-sdk\platform-tools\adb.exe emu kill` |
 | Test | `flutter test` |
 | Analyze | `flutter analyze` (must be 0 issues) |
-| Capture screenshots (§9.2) | `cd tool; npm run capture` (from S07: `tool/screenshots/capture.mjs`) |
+| Capture screenshots (§9.2) | `cd tool; npm run capture -- --phase P2 [--scenes a,b_t120] [--build]` → `docs/screenshots/<phase>/` (`<scene>.png` 1080×2400, `_small`, `_deut`, `contact_<phase>.png`). Scene lists: `tool/screenshots/scenes.json`. `--build` runs `flutter build web --release --no-web-resources-cdn` (~2.5 min). Open one scene by hand: `flutter run -d chrome`, then add `?scene=<id>&t=<ms>` to the page URL; Android: `flutter run -d emulator-5554 --dart-define=SCENE=<id> --dart-define=T=<ms>`. Widget tests that measure text call `loadRealFonts()` (`test/ui/real_fonts.dart`) |
 | Rng web determinism check | `dart compile js -o build/rng_web_check.js tool/rng_web_check.dart; node build/rng_web_check.js` (`flutter test --platform chrome` stalls on a CanvasKit fetch here) |
 | Game determinism check, VM + web (P1.9) | `dart run tool/determinism_web_check.dart`, then `dart compile js -O2 -o build/determinism_web_check.js tool/determinism_web_check.dart; node build/determinism_web_check.js` (~1 min). After an intended rule/generator/bot change: `dart run tool/determinism_web_check.dart record`, paste into `test/core/bot/determinism_hashes.dart`, log it in DECISIONS |
 | Sample game logs | `dart run tool/sample_logs.dart` → `docs/reports/P1_sample_logs.md` |

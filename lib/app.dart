@@ -1,36 +1,48 @@
 import 'package:flutter/widgets.dart';
 
+import 'debug/scene_harness.dart';
+import 'theme/tokens.dart';
+import 'theme/typography.dart';
+
 /// Root widget.
 ///
-/// P0.8 smoke-test screen: a full-screen `bgDeep` background with the title.
-/// This is the only placeholder allowed by BUILD_PLAN §0.4 rule 6; the colour
-/// moves to `Tokens.bgDeep` in S07 and the screen is replaced in S12/S28.
+/// With a scene request (`?scene=<id>&t=<ms>` on web, `--dart-define=SCENE`
+/// on Android) it shows that §9.1 scene instead of the app.
+///
+/// Otherwise, for now, the P0.8 smoke screen: `bgDeep` with the title. This
+/// is the only placeholder allowed by BUILD_PLAN §0.4 rule 6; it is replaced
+/// in S12/S28.
 class ChromatileApp extends StatelessWidget {
-  const ChromatileApp({super.key});
+  const ChromatileApp({super.key, this.scene});
 
-  /// `bgDeep` from BUILD_PLAN §3.2 (temporary literal until `tokens.dart`).
-  static const Color _bgDeep = Color(0xFF0A0718);
+  /// The scene to show; [ChromatileApp.fromEnvironment] reads it from the
+  /// URL or the dart-defines.
+  final SceneRequest? scene;
+
+  /// The app with the scene requested by the environment, if any.
+  factory ChromatileApp.fromEnvironment({Key? key}) =>
+      ChromatileApp(key: key, scene: SceneRequest.resolve());
 
   @override
   Widget build(BuildContext context) {
+    final request = scene;
     return WidgetsApp(
       title: 'Chromatile',
-      color: _bgDeep,
+      color: Tokens.bgDeep,
       debugShowCheckedModeBanner: false,
-      builder: (context, _) => const ColoredBox(
-        color: _bgDeep,
-        child: Center(
-          child: Text(
-            'Chromatile',
-            textDirection: TextDirection.ltr,
-            style: TextStyle(
-              color: Color(0xFFFFFFFF),
-              fontSize: 32,
-              decoration: TextDecoration.none,
+      textStyle: Typography.bodyRegular,
+      builder: (context, _) => request != null
+          ? SceneHost(request: request)
+          : const ColoredBox(
+              color: Tokens.bgDeep,
+              child: Center(
+                child: Text(
+                  'Chromatile',
+                  textDirection: TextDirection.ltr,
+                  style: Typography.displayBold,
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
