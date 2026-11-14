@@ -31,6 +31,7 @@ foreach ($v in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME',
 | Sample game logs | `dart run tool/sample_logs.dart` → `docs/reports/P1_sample_logs.md` |
 | Simulate rules (P1.10) | `dart run tool/simulate.dart [--bot greedy or heuristic] [--games N] [--color off] [--set key=value] [--label L]` → `build/sim/L.json` (10,000 heuristic games ≈ 5 min, 4 isolates); `--trace SEED` writes one game turn by turn. Tables: `dart run tool/sim_report.dart --on A --off B A=… B=…`; histogram: `node tool/sim_chart.mjs out.png label=summary.json …` |
 | Profile build | `flutter run --profile` |
+| Frame-cost benchmark (web, GPU) | `flutter build web --profile --no-web-resources-cdn`, then `cd tool; node screenshots/bench_web.mjs [--scene sky_bench]` (opens a visible Chromium window ~30 s; prints the scene's `*_BENCH` lines). Android: `flutter build apk --profile --dart-define=SCENE=sky_bench`, install on the emulator, read `adb logcat -d` for the `_BENCH` lines (the emulator can't hold 60 fps even for a plain gradient: judge with §0.7 rule 5) |
 
 ## Architecture map (BUILD_PLAN §8.2)
 ```

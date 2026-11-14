@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S08 — Living Sky background   **Phase:** P2   **Status:** in progress (steps 1–6 done; resume at step 7)
-**Next action:** Resume S08 at step 7 (measure the sky frame cost: `flutter build apk --profile --dart-define=SCENE=sky_bench`, install on `chromatile_pixel`, read the `SKY_BENCH` logcat line). The first attempt was stopped by Claude Code because the machine was critically low on memory (7.9 GB total); free memory first. Steps 1–6 are done (step 6 at the iteration cap: Distinctiveness 3, logged in `docs/reports/visual_debt.md`).
+**Current session:** S08 — Living Sky background   **Phase:** P2   **Status:** done (step 6 ⚠️ at the iteration cap)
+**Next action:** Run S09 (Candied Glass block skin & SkinAtlas, P2.3).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -14,7 +14,7 @@
 - ✅ S06 — PieceGenerator, BotPlayer, determinism (P1.5 P1.7 P1.8 (top-up) P1.9)
 - ✅ S06b — Rules simulation & rules gate (P1.10)
 - ✅ S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline (P2.1 P2.7 (skeleton) P2.8)
-- [ ] S08 — Living Sky background (P2.2)
+- ⚠️ S08 — Living Sky background (P2.2)
 - [ ] S09 — Candied Glass block skin & SkinAtlas (P2.3)
 - [ ] S10 — Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion (P2.4)
 - [ ] S11 — Board slab, rim, wells, ice & stone, placement preview look (P2.5)
@@ -63,15 +63,13 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S07: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
-- `lib/theme/tokens.dart` (`Tokens`, `ChromaSwatch {base, light, dark, glow}`, `Tokens.swatch(color)`, `Tokens.surfaces`): every §3.2/§3.3 color plus every visual number of §3.4–§3.7 and §6 (D034). `lib/theme/motion.dart` (`Motion`): every §4 timing/curve/spring plus ambient periods; helpers `shakeFor`, `burstHitstopFor`, `countUpFor`.
-- Fonts: Unbounded (variable, wght via `fontVariations`, D033) and Outfit 400/600 static, in `assets/fonts/` with OFL texts, registered in pubspec, logged in ASSETS_LICENSES.md with hashes. `lib/theme/typography.dart`: `Typography` styles + `FixedDigitText`.
-- Conformance: the §3 tokens and §4 motion groups are active (16 tests); only §7 is still skipped (S45).
-- `lib/debug/scene_harness.dart`: `SceneRequest.resolve`, `SceneClock` (**every animated system must read time via `SceneClock.now(running)`**), `SceneHarness.scenes` registry + `seed`, `SceneHost` (sets `window.chromatileSceneReady` on web). Scene `tokens_swatch` (`lib/debug/scenes/`). `ChromatileApp.fromEnvironment()` routes to scenes; the placeholder home now uses Tokens/Typography (it had pure #FFFFFF text).
-- `tool/screenshots/capture.mjs` + `scenes.json` (D035): build or reuse `build/web`, serve, capture 1080×2400 + 360×800, deuteranopia copy, contact sheet. Captured and **viewed**: `docs/screenshots/P2/tokens_swatch{,_small,_deut}.png`, `contact_P2.png`. Colors match the spec, both fonts render, weights 400/600/800 are distinct on web, fixed-width digits align.
-- **Finding for S09 / S13 (readability):** under deuteranopia, ember/amber/verdant collapse to olive-yellows (separated only by lightness) and tide/orchid to near-identical blues; `danger` ≈ `goldDeep`. The §2.2 glyphs and lightness/shape cues in the block skin will carry color identity for these players.
-- Widget tests that measure text must call `loadRealFonts()` (`test/ui/real_fonts.dart`): the test engine's default font has 1-em-wide glyphs and reports false overflows.
-- End ritual: `flutter analyze` 0 issues; `flutter test` 277 passed, 1 skipped (§7, S45).
+S08: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ⚠️ partial (Distinctiveness 3 after the 3-iteration cap; every other criterion ≥ 4; logged in `docs/reports/visual_debt.md`, re-judged in the S13 full composition) · step 7 ✅ · step 8 ✅
+- `shaders/sky.frag` + `lib/game/vfx/sky/` (`SkyRenderer` shared instance via `SkyRenderer.load()`, `SkyParams` tint/warmth/reducedMotion/parallax, `SkyTilt`, `SkyComponent` for Flame) + `lib/ui/kit/sky_background.dart` (`SkyBackground` widget). Motes: one `drawAtlas` of a baked sprite, 50 (25 reduced), 3 depths, lamplit alpha (D036). Nebula noise baked into a tiling texture; flicker per frame in Dart; warm-up draw at load (D037).
+- Scenes: `sky_default`, `sky_tint_orchid`, `sky_reduced` (captured + viewed, contact sheet clean), `sky_bench` (live, two phases: `SKY_BENCH` then `BASE_BENCH`). `SceneHarness.preloads` (the host waits for them) and `SceneHarness.liveScenes`. Android capture: `docs/screenshots/P2/android/sky_bench_emulator.png` (matches web).
+- **Frame cost (D037):** web profile, Intel UHD 620, 1080×2400: sky raster 1.5 ms avg / 2.9 ms max, 60 fps, 0/601 janky. Emulator: sky raster p90 28.7 ms vs a plain-gradient baseline 24.5 ms (emulator overhead dominates; the shader adds ~2–4 ms). Passes §0.7 rule 5. Optional real-device check: UA-001.
+- **For later sessions:** any new shader should get the same treatment: bake noise into textures, compute per-frame constants in Dart, warm it up in its loader, and register the loader in `SceneHarness.preloads`. Test helper `pumpScene` (`test/ui/scene_harness_test.dart`) shows how widget tests wait for real async preloads. Faint axis-aligned value-noise edges in the nebula are a note for S13, not debt.
+- The step 7 measurement needed memory: the first build was stopped by Claude Code at 678 MB free; Chrome and WhatsApp were closed with the user's go-ahead. Keep heavy jobs strictly sequential.
+- End ritual: `flutter analyze` 0 issues; `flutter test` 281 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -96,7 +94,7 @@ S07: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P1.10 Rules simulation gate (S06b), run **before any visual work** so that a broken core loop is …
 ### Phase 2 — Visual Foundation (the look gets locked here)
 - [x] P2.1 `tokens.dart`, `motion.dart`, `typography.dart` (bundle Unbounded and Outfit). Complete the …
-- [ ] P2.2 `sky.frag` Living Sky background with motes and parallax (§3.7), plus the reduce-motion variant.
+- [x] P2.2 `sky.frag` Living Sky background with motes and parallax (§3.7), plus the reduce-motion variant.
 - [ ] P2.3 `BlockSkin` interface and the `candyGlass` skin (all 7 layers from §3.4), with `SkinAtlas` baking.
 - [ ] P2.4 `caustic.frag` shimmer, `gem_sweep.frag` for the Gem crystal (§3.5), and `dispersion.frag` for …
 - [ ] P2.5 Board slab, rim light, outer glow and empty wells (§3.6). Render ice, stone and cracked stone …
@@ -176,3 +174,4 @@ S07: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-14 | S06 — P1.5 P1.7 P1.8 (top-up) P1.9 | Steps 1–8 ✅. Resumed uncommitted S06 work: PieceGenerator (mercy rule, color bias, Prism slot, Daily seed), generator wired into the engine with `newGame`/`preview`, BotPlayer greedy + heuristic (weights calibrated, color weights marked), 100-game determinism hashes verified on VM and dart2js (canonical event-log JSON), sample logs report. 63 new tests (253 total). Auto decisions D025–D029. No USER_ACTIONS items. Next: S06b. |
 | 2026-11-14 | S06b — P1.10 | Steps 1–9 ✅. Simulator + report tools; 10,000 games per bot; 7/8 targets met, color is strategy (+51.5%); tuned Gem Burst points, burst-cell points and the tier table (D030), determinism hashes re-recorded; Gem-count target missed with no lever able to fix it, gap recorded (D031). P1.md and P1_rules_sim.md written. Auto decisions D030–D032. No USER_ACTIONS items. Phase 1 done. Next: S07. |
 | 2026-11-14 | S07 — P2.1 P2.7 (skeleton) P2.8 | Steps 1–9 ✅. Tokens, Motion, Typography + FixedDigitText, Unbounded (variable) and Outfit fonts with licenses, conformance §3/§4 groups (16 tests), scene harness with SceneClock and the web ready flag, `tokens_swatch` scene, Playwright capture pipeline (two sizes, deuteranopia pass, contact sheet), captures viewed. Auto decisions D033–D035. No USER_ACTIONS items. Next: S08. |
+| 2026-11-14 | S08 — P2.2 | Steps 1–5, 7, 8 ✅; step 6 ⚠️ (Distinctiveness 3 after 3 iterations, visual_debt.md). Living Sky shader + drawAtlas motes + tilt + reduce-motion, widget and Flame component sharing one renderer, sky scenes captured and reviewed. Measured cost, then baked the nebula noise, moved the flicker to Dart and added a shader warm-up: web 1.5 ms raster, 0 janky frames. Auto decisions D036–D037. USER_ACTIONS: UA-001 (optional real-device benchmark). Next: S09. |

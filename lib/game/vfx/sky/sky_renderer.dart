@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -70,7 +72,9 @@ final class SkyParams {
 /// Everything is a pure function of the time it is given, so a frozen
 /// `SceneClock` freezes the sky exactly.
 final class SkyRenderer {
-  SkyRenderer._(this._shader, this._sprite);
+  SkyRenderer._(this._shader, this._sprite, this._noise) {
+    _shader.setImageSampler(0, _noise);
+  }
 
   static Future<SkyRenderer>? _loading;
   static SkyRenderer? _instance;
@@ -78,15 +82,112 @@ final class SkyRenderer {
   /// The shared renderer once [load] has finished, else null.
   static SkyRenderer? get instance => _instance;
 
-  /// Loads the shader and bakes the mote sprite once; later calls return
-  /// the same renderer.
+  /// Loads the shader, bakes the nebula noise texture and the mote sprite
+  /// once; later calls return the same renderer.
   static Future<SkyRenderer> load() => _loading ??= () async {
     final program = await ui.FragmentProgram.fromAsset('shaders/sky.frag');
-    return _instance = SkyRenderer._(program.fragmentShader(), _bakeSprite());
+    final noise = await _bakeNoise();
+    final renderer = SkyRenderer._(
+      program.fragmentShader(),
+      _bakeSprite(),
+      noise,
+    ).._warmUp();
+    return _instance = renderer;
   }();
+
+  /// Draws the sky once off-screen so the GPU pipeline is compiled during
+  /// loading, not on the first visible frame (measured: a one-off 0.9 s
+  /// stall on web and 2.6 s on the emulator without it; §4.9).
+  void _warmUp() {
+    final recorder = ui.PictureRecorder();
+    paint(Canvas(recorder), const Size(64, 64), time: Duration.zero);
+    recorder.endRecording().toImageSync(64, 64).dispose();
+  }
 
   final ui.FragmentShader _shader;
   final ui.Image _sprite;
+  final ui.Image _noise;
+
+  /// Benchmark only: draw a plain gradient instead of the shader, so the
+  /// shader's own cost can be measured (sky_bench's baseline phase).
+  bool debugPlainGradient = false;
+
+  /// Side of the baked noise texture, texels.
+  static const int noiseSize = 256;
+
+  /// Noise units per texture tile (the base octave repeats this often).
+  static const int noisePeriod = 8;
+
+  /// 5-octave value-noise fbm (amplitudes ½, ¼, …) that tiles every
+  /// [noisePeriod] units, baked into the red channel of a
+  /// [noiseSize]² texture: the shader reads it instead of computing noise
+  /// per pixel (D037). Deterministic: the same texture every run.
+  static Future<ui.Image> _bakeNoise() {
+    const n = noiseSize;
+    final bytes = Uint8List(n * n * 4);
+    double lattice(int x, int y, int period) {
+      final xi = x % period;
+      final yi = y % period;
+      final h = math.sin(xi * 127.1 + yi * 311.7 + period * 74.7) * 43758.5453;
+      return h - h.floorToDouble();
+    }
+
+    double smooth(double f) => f * f * (3 - 2 * f);
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        var v = 0.0;
+        var amp = 0.5;
+        for (var o = 0; o < 5; o++) {
+          final period = noisePeriod << o;
+          final px = x / n * period;
+          final py = y / n * period;
+          final ix = px.floor();
+          final iy = py.floor();
+          final ux = smooth(px - ix);
+          final uy = smooth(py - iy);
+          final a = lattice(ix, iy, period);
+          final b = lattice(ix + 1, iy, period);
+          final c = lattice(ix, iy + 1, period);
+          final d = lattice(ix + 1, iy + 1, period);
+          final top = a + (b - a) * ux;
+          final bottom = c + (d - c) * ux;
+          v += amp * (top + (bottom - top) * uy);
+          amp *= 0.5;
+        }
+        final i = (y * n + x) * 4;
+        // Same 0–0.969 range the shader thresholds were tuned against.
+        bytes[i] = (v * 255).round().clamp(0, 255);
+        bytes[i + 3] = 255;
+      }
+    }
+    final done = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      bytes,
+      n,
+      n,
+      ui.PixelFormat.rgba8888,
+      done.complete,
+    );
+    return done.future;
+  }
+
+  /// The lamp flicker factor at [t] seconds: 1 ± `Tokens.lampFlicker`,
+  /// smooth value noise on a `Motion.lampFlickerCycle` period. Computed once
+  /// per frame here, not per pixel.
+  static double flickerAt(double t) {
+    final cycle = Motion.lampFlickerCycle.inMicroseconds / 1e6;
+    final p = t / cycle;
+    final i = p.floorToDouble();
+    final f = p - i;
+    double r(double k) {
+      final h = math.sin(k * 12.9898 + 4.1) * 43758.5453;
+      return h - h.floorToDouble();
+    }
+
+    final u = f * f * (3 - 2 * f);
+    final n = r(i) + (r(i + 1) - r(i)) * u;
+    return 1 + Tokens.lampFlicker * (n * 2 - 1);
+  }
 
   /// Motes drawn normally: the middle of §3.7's 40–60; half in reduce-motion.
   static const int moteCount = (Tokens.motesMin + Tokens.motesMax) ~/ 2;
@@ -129,8 +230,20 @@ final class SkyRenderer {
   }) {
     if (size.isEmpty) return;
     final t = time.inMicroseconds / 1e6;
-    _setUniforms(size, t, params);
-    canvas.drawRect(Offset.zero & size, Paint()..shader = _shader);
+    if (debugPlainGradient) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset.zero,
+            Offset(0, size.height),
+            const [Tokens.bgMid, Tokens.bgDeep],
+          ),
+      );
+    } else {
+      _setUniforms(size, t, params);
+      canvas.drawRect(Offset.zero & size, Paint()..shader = _shader);
+    }
     _paintMotes(canvas, size, t, params);
   }
 
@@ -158,12 +271,13 @@ final class SkyRenderer {
     f(p.warmth.clamp(0, 1));
     f(Tokens.nebulaAlpha);
     f(Tokens.lampHazeAlpha);
-    f(Tokens.lampFlicker);
-    f(Motion.lampFlickerCycle.inMicroseconds / 1e6);
+    f(flickerAt(t));
     f(Motion.nebulaDriftA);
     f(Motion.nebulaDriftB);
     f(p.parallax.dx);
     f(p.parallax.dy);
+    f(noiseSize.toDouble());
+    f(noisePeriod.toDouble());
   }
 
   /// A stable pseudo-random value in [0, 1) for mote [i], channel [k].
