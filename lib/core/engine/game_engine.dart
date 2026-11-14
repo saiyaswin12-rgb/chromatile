@@ -1,5 +1,5 @@
 import '../config/game_config.dart';
-import '../gen/rng.dart';
+import '../gen/piece_generator.dart';
 import '../model/board_state.dart';
 import '../model/cell.dart';
 import '../model/chroma_color.dart';
@@ -15,23 +15,53 @@ import 'resolution_result.dart';
 import 'score_calculator.dart';
 import 'streak_tracker.dart';
 
-/// The rules engine (BUILD_PLAN Â§2.4, Â§8.4): turns a [GameState] and a move
+/// The rules engine (BUILD_PLAN §2.4, §8.4): turns a [GameState] and a move
 /// into the next state plus the ordered [ResolutionResult] event list.
 ///
 /// Pure and deterministic: the same state and move always give the same
 /// result. The VFX layer only plays the events back.
 ///
-/// Holds one piece of state of its own: the undo snapshot (Â§2.10).
+/// Holds one piece of state of its own: the undo snapshot (§2.10).
 final class GameEngine {
   GameEngine({this.config = const GameConfig()})
     : _scorer = ScoreCalculator(config),
       _streak = StreakTracker(config),
-      _meter = PrismMeter(config);
+      _meter = PrismMeter(config),
+      generator = PieceGenerator(config);
 
   final GameConfig config;
   final ScoreCalculator _scorer;
   final StreakTracker _streak;
   final PrismMeter _meter;
+
+  /// Deals every tray (§2.8), from the state's own [Rng].
+  final PieceGenerator generator;
+
+  /// A new run seeded by [seed] (for the Daily Puzzle,
+  /// `PieceGenerator.dailySeed`), with its first tray dealt by [generator]
+  /// on [board] (empty for Classic, a preset for Journey). If no dealt piece
+  /// fits [board], the run starts over (the §2.4 step 12 check).
+  GameState newGame({
+    required int seed,
+    BoardState? board,
+    int best = 0,
+    GameMode mode = GameMode.classic,
+  }) {
+    final start = GameState.start(
+      tray: Tray.empty(),
+      seed: seed,
+      board: board,
+      best: best,
+      mode: mode,
+    );
+    final rng = start.rng;
+    final deal = generator.deal(rng, start.board, score: 0);
+    return start.copyWith(
+      tray: deal.tray,
+      rngState: rng.state,
+      isOver: !deal.anyFit,
+    );
+  }
 
   /// The board cells [shape] covers when its bounding box's top-left is at
   /// ([row], [col]), in the shape's row-major cell order. Cells may lie off
@@ -40,7 +70,7 @@ final class GameEngine {
     for (final o in shape.cells) (row + o.row, col + o.col),
   ];
 
-  /// Â§2.4 step 1 for [shape] anchored at ([row], [col]) on [board]: null
+  /// §2.4 step 1 for [shape] anchored at ([row], [col]) on [board]: null
   /// when every target cell is on the board and `empty`, otherwise the
   /// reason it can't go there.
   static PlacementRejection? validate(
@@ -62,8 +92,8 @@ final class GameEngine {
   static bool canPlace(BoardState board, PieceShape shape, int row, int col) =>
       validate(board, shape, row, col) == null;
 
-  /// What [cell] becomes when a clear hits it (Â§2.4 step 6): `block`, `gem`
-  /// and `ice` â†’ `empty`, `stone` â†’ `stoneCracked`, `stoneCracked` â†’
+  /// What [cell] becomes when a clear hits it (§2.4 step 6): `block`, `gem`
+  /// and `ice` → `empty`, `stone` → `stoneCracked`, `stoneCracked` →
   /// `empty`. Null for an `empty` cell (nothing to clear).
   static Cell? clearResult(Cell cell) => switch (cell.kind) {
     CellKind.empty => null,
@@ -73,7 +103,7 @@ final class GameEngine {
   };
 
   /// Plays the piece in [slot] with its bounding box's top-left at ([row],
-  /// [col]) and resolves the turn in Â§2.4 order.
+  /// [col]) and resolves the turn in §2.4 order.
   ///
   /// A rejected move returns [state] itself and a rejected result with no
   /// events.
@@ -82,7 +112,26 @@ final class GameEngine {
     TraySlot slot,
     int row,
     int col,
-  ) {
+  ) => _resolve(state, slot, row, col, preview: false);
+
+  /// Resolves the move like [place] through step 10 and removes the piece
+  /// from the tray, but stops there: no deal (step 11), no game over check
+  /// (step 12), no generator use and no undo snapshot. For the bots and the
+  /// drag preview, which evaluate many moves per turn.
+  (GameState, ResolutionResult) preview(
+    GameState state,
+    TraySlot slot,
+    int row,
+    int col,
+  ) => _resolve(state, slot, row, col, preview: true);
+
+  (GameState, ResolutionResult) _resolve(
+    GameState state,
+    TraySlot slot,
+    int row,
+    int col, {
+    required bool preview,
+  }) {
     if (state.isOver) {
       return (
         state,
@@ -97,7 +146,7 @@ final class GameEngine {
       );
     }
 
-    // Â§2.4 step 1 â€” Validate: every target cell inside the board and
+    // §2.4 step 1 — Validate: every target cell inside the board and
     // `empty`; otherwise reject without changing state.
     final rejection = validate(state.board, piece.shape, row, col);
     if (rejection != null) {
@@ -105,43 +154,43 @@ final class GameEngine {
     }
     final turn = _Turn(state.board, state.nextGemId);
 
-    // The Prism Piece's color is its row's majority color (Â§2.6), decided
+    // The Prism Piece's color is its row's majority color (§2.6), decided
     // from the row before placement so step 2 can write it directly.
     final color = piece.isPrism
         ? PrismPiece.colorFor(state.board.row(row))
         : piece.color!;
 
-    // Â§2.4 step 2 â€” Place: write the cells as `block` with the piece's
-    // color and a new placementId (Â§2.1).
+    // §2.4 step 2 — Place: write the cells as `block` with the piece's
+    // color and a new placementId (§2.1).
     turn.place(slot, piece, row, col, color, placementId: state.turn + 1);
 
-    // Â§2.4 step 3 â€” Prism recolor: if the piece is a Prism Piece, every
-    // `block` in its row takes its color; gems keep theirs (Â§2.6).
+    // §2.4 step 3 — Prism recolor: if the piece is a Prism Piece, every
+    // `block` in its row takes its color; gems keep theirs (§2.6).
     if (piece.isPrism) turn.recolorRow(row, col, color);
 
-    // Â§2.4 step 4 â€” Gem Fusion.
+    // §2.4 step 4 — Gem Fusion.
     turn.fuse();
 
-    // Â§2.4 step 5 â€” Line detection.
+    // §2.4 step 5 — Line detection.
     final lines = turn.detectLines();
 
-    // Â§2.4 step 6 â€” Clear.
+    // §2.4 step 6 — Clear.
     final gemsHit = turn.clearLines(lines);
 
-    // Â§2.4 step 7 â€” Gem Burst.
+    // §2.4 step 7 — Gem Burst.
     final burstDepths = turn.burst(gemsHit);
 
     final board = BoardState.fromCells(turn.cells);
 
-    // Â§2.4 step 9 runs before step 8's multiplier is chosen: the streak
-    // multiplier uses the streak *after* this turn's update (Â§2.5).
+    // §2.4 step 9 runs before step 8's multiplier is chosen: the streak
+    // multiplier uses the streak *after* this turn's update (§2.5).
     final streak = _streak.update(
       streak: state.streak,
       miss: state.miss,
       cleared: lines.isNotEmpty,
     );
 
-    // Â§2.4 step 8 â€” Score (Â§2.5).
+    // §2.4 step 8 — Score (§2.5).
     final breakdown = _scorer.score(
       cellsPlaced: piece.shape.cellCount,
       linePurities: [for (final l in lines) l.purity],
@@ -153,12 +202,12 @@ final class GameEngine {
     final score = state.score + breakdown.total;
     turn.events.add(Scored(breakdown: breakdown, total: score));
 
-    // Â§2.4 step 9 â€” Streak update (Â§2.7).
+    // §2.4 step 9 — Streak update (§2.7).
     turn.events.add(
       StreakChanged(from: state.streak, to: streak.streak, miss: streak.miss),
     );
 
-    // Â§2.4 step 10 â€” Prism Meter: +1 per Prism line, +1 if a Gem burst,
+    // §2.4 step 10 — Prism Meter: +1 per Prism line, +1 if a Gem burst,
     // +1 if step 6 cleared 3+ lines; at 3, set prismPending and subtract 3.
     final charge = _meter.chargeFor(
       prismLines: lines.where((l) => l.isPrism).length,
@@ -181,21 +230,28 @@ final class GameEngine {
       );
     }
 
-    // Â§2.4 step 11 â€” Tray: remove the placed piece; if the tray is empty,
+    // §2.4 step 11 — Tray: remove the placed piece; if the tray is empty,
     // deal 3 new pieces, the 3rd being the Prism Piece if prismPending.
     var tray = state.tray.without(slot);
     var prismPending = meter.prismPending;
     var rngState = state.rngState;
-    if (tray.isEmpty) {
+    if (tray.isEmpty && !preview) {
       final rng = state.rng;
-      tray = _deal(rng, prism: prismPending);
+      final deal = generator.deal(
+        rng,
+        board,
+        score: score,
+        prism: prismPending,
+      );
+      tray = deal.tray;
       prismPending = false;
       rngState = rng.state;
-      turn.events.add(Dealt(pieces: tray.pieces));
+      turn.events.add(Dealt(pieces: tray.pieces, rerolls: deal.rerolls));
     }
 
-    // Â§2.4 step 12 â€” Game over check: no remaining tray piece fits.
-    final isOver = !tray.pieces.any((p) => fitsAnywhere(board, p.shape));
+    // §2.4 step 12 — Game over check: no remaining tray piece fits.
+    final isOver =
+        !preview && !tray.pieces.any((p) => fitsAnywhere(board, p.shape));
     if (isOver) turn.events.add(GameOver(finalScore: score));
 
     final next = state.copyWith(
@@ -212,32 +268,34 @@ final class GameEngine {
       nextGemId: turn.nextGemId,
       isOver: isOver,
     );
-    _undoSnapshot = state;
+    if (!preview) _undoSnapshot = state;
     return (next, ResolutionResult(turn.events));
   }
 
-  /// True when [shape] fits somewhere on [board].
+  /// True when [shape] fits somewhere on [board] (the step 12 check, also
+  /// used by the mercy rule). Allocation-free: the generator and the bots
+  /// call it many times per turn.
   static bool fitsAnywhere(BoardState board, PieceShape shape) {
-    for (var r = 0; r <= GameConfig.boardSize - shape.height; r++) {
-      for (var c = 0; c <= GameConfig.boardSize - shape.width; c++) {
-        if (canPlace(board, shape, r, c)) return true;
+    const n = GameConfig.boardSize;
+    final cells = board.cells;
+    final offsets = shape.cells;
+    for (var r = 0; r <= n - shape.height; r++) {
+      for (var c = 0; c <= n - shape.width; c++) {
+        var fits = true;
+        for (var k = 0; k < offsets.length; k++) {
+          final o = offsets[k];
+          if (!cells[(r + o.row) * n + c + o.col].isEmpty) {
+            fits = false;
+            break;
+          }
+        }
+        if (fits) return true;
       }
     }
     return false;
   }
 
-  /// Placeholder deal for S05: 3 uniformly random shapes and colors from
-  /// [rng], with the Prism Piece in the right slot when [prism]. S06
-  /// replaces it with `PieceGenerator` (Â§2.8).
-  static Tray _deal(Rng rng, {required bool prism}) {
-    Piece next() => Piece(
-      PieceShape.all[rng.nextInt(PieceShape.all.length)],
-      ChromaColor.values[rng.nextInt(ChromaColor.values.length)],
-    );
-    return Tray([next(), next(), prism ? const Piece.prism() : next()]);
-  }
-
-  // â”€â”€ Undo (Â§2.10) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Undo (§2.10) ──────────────────────────────────────────────────────────
 
   /// The state before the last accepted placement, until it is used.
   GameState? _undoSnapshot;
@@ -271,13 +329,13 @@ final class _Turn {
   final List<GameEvent> events = [];
   int nextGemId;
 
-  /// Flat indices cleared this turn (steps 6â€“7). A cell is cleared at most
+  /// Flat indices cleared this turn (steps 6–7). A cell is cleared at most
   /// once per turn (D016).
   final Set<int> _cleared = {};
 
   static int _i(int r, int c) => r * _n + c;
 
-  // Â§2.4 step 2
+  // §2.4 step 2
   void place(
     TraySlot slot,
     Piece piece,
@@ -303,9 +361,9 @@ final class _Turn {
     );
   }
 
-  // Â§2.4 step 3 / Â§2.6 â€” The Prism Piece at ([row], [col]) has taken
+  // §2.4 step 3 / §2.6 — The Prism Piece at ([row], [col]) has taken
   // [color]; recolor every `block` cell in its row to that color. Gems keep
-  // their color. The recolor never changes a placementId (Â§2.1).
+  // their color. The recolor never changes a placementId (§2.1).
   void recolorRow(int row, int col, ChromaColor color) {
     final changed = <(int, int)>[];
     for (var c = 0; c < _n; c++) {
@@ -317,8 +375,8 @@ final class _Turn {
     events.add(Recolored(row: row, color: color, cells: changed));
   }
 
-  // Â§2.4 step 4 â€” Scan the top-left corners of every 2Ã—2 window, row-major
-  // (r 0â†’6, c 0â†’6). If all 4 cells are `block` (not gem) with the same color
+  // §2.4 step 4 — Scan the top-left corners of every 2×2 window, row-major
+  // (r 0→6, c 0→6). If all 4 cells are `block` (not gem) with the same color
   // and they come from at least 2 different placements, fuse them into one
   // Gem. Fused cells become gems, so they can't match a later window: the
   // fusion is greedy and non-overlapping. It is not limited to the cells
@@ -361,7 +419,7 @@ final class _Turn {
     }
   }
 
-  // Â§2.4 step 5 â€” A row or column is full when all 8 cells are non-empty
+  // §2.4 step 5 — A row or column is full when all 8 cells are non-empty
   // (any kind). Its purity p is the largest number of its cells sharing one
   // ChromaColor (`block` and `gem` count; ice and stone count toward no
   // color); the dominant color has the most cells, ties broken by enum
@@ -408,7 +466,7 @@ final class _Turn {
     return (best, dominant);
   }
 
-  // Â§2.4 step 6 â€” For each full line, clear its cells: `block` and `gem`
+  // §2.4 step 6 — For each full line, clear its cells: `block` and `gem`
   // become `empty`, `ice` becomes `empty`, `stone` becomes `stoneCracked`,
   // `stoneCracked` becomes `empty`. A cell in both a full row and a full
   // column is cleared once.
@@ -451,7 +509,7 @@ final class _Turn {
     return ClearedCell(row: i ~/ _n, col: i % _n, before: before, after: after);
   }
 
-  // Â§2.4 step 7 â€” Any gem with at least one cell in a cleared line bursts:
+  // §2.4 step 7 — Any gem with at least one cell in a cleared line bursts:
   // clear its 2 rows and 2 columns completely (same clear rules as step 6).
   // Gems hit by a burst also burst (BFS); the chain depth d starts at 1 for
   // the first wave. Every gem bursts at most once per turn. Within a wave,
@@ -499,7 +557,7 @@ final class _Turn {
   }
 
   /// Cells that Gem Bursts turned `empty` this turn (a stone that only
-  /// cracked is not removed). Scored at +5 each (Â§2.5, D020).
+  /// cracked is not removed). Scored at +5 each (§2.5, D020).
   int cellsClearedByBursts = 0;
 
   /// Flat indices of [gem]'s 2 rows and 2 columns, each once, row-major.

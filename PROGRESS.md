@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo   **Phase:** P1   **Status:** done
-**Next action:** Run S06 (PieceGenerator, BotPlayer, determinism).
+**Current session:** S06 — PieceGenerator, BotPlayer, determinism   **Phase:** P1   **Status:** done
+**Next action:** Run S06b (Rules simulation & rules gate, P1.10).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -11,7 +11,7 @@
 - ✅ S03 — Models, piece catalog, RNG (P1.1 P1.2)
 - ✅ S04 — GameEngine: resolution steps 1–7 (place, fusion, lines, clear, bursts) (P1.3 (part 1))
 - ✅ S05 — Scoring, streak, meter, Prism Piece, steps 8–12, GameConfig, Undo (P1.3 (part 2) P1.4 P1.6)
-- [ ] S06 — PieceGenerator, BotPlayer, determinism (P1.5 P1.7 P1.8 (top-up) P1.9)
+- ✅ S06 — PieceGenerator, BotPlayer, determinism (P1.5 P1.7 P1.8 (top-up) P1.9)
 - [ ] S06b — Rules simulation & rules gate (P1.10)
 - [ ] S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline (P2.1 P2.7 (skeleton) P2.8)
 - [ ] S08 — Living Sky background (P2.2)
@@ -63,12 +63,15 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S05: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
-- `GameConfig` (`lib/core/config/game_config.dart`) now holds every §2 number as const-default instance fields with `copyWith` (score table + `lineBaseFor(n)`, `purityFactors[p]`, burst/pristine values, `streakMultipliers` + `streakMultiplierFor`, `missLimit`, meter size and its 3 sources + `bigClearLines`, `dailyMedalThresholds`, `tierBands` (`TierBand`) + `tierBandFor(score)`, `mercyRerolls`, `allFitScoreLimit` 1500, `colorBiasProbability`, `colorBiasSmoothing`). Structural sizes stay static.
-- New in `lib/core/engine/`: `ScoreCalculator` (exact integer basis-point math, one floor, D021) returning `ScoreBreakdown`; `StreakTracker.update`; `PrismMeter.chargeFor/apply` (hold-while-pending rule, D019); `PrismPiece.colorFor` + `fallbackColor`.
-- `GameEngine.place` now runs all 12 §2.4 steps, each tagged. Events: `placed`, `recolored`, `fused`, `linesCleared`, `gemBurst`, `scored` (with breakdown), `streakChanged` (every turn), `meterChanged` (only on charge/fill), `dealt`, `gameOver`. `GameEngine.fitsAnywhere(board, shape)` is the step-12 check (reuse it in the mercy rule). Undo: `place` stores the pre-move state; `undo()` once, `canUndo`, `clearUndo()` (D023).
-- **For S06:** the deal is the placeholder `GameEngine._deal(Rng, prism:)` (uniform shape and color) — replace it with `PieceGenerator` (it needs the post-turn board and score for the tier band, mercy rule and color bias). The Prism Piece goes in `TraySlot.right`; `prismPending` is cleared by the deal. Four S04 tests that asserted exact event lists were updated to include the new step 8–12 events.
-- End ritual: `flutter analyze` 0 issues; `flutter test` 190 passed, 3 skipped (S07/S45 spec placeholders). 78 new tests (scoring rules 40, full turn 26, spec §2 group 12). Mutation check: scoring with the pre-update streak fails the intended test.
+S06: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
+- Note: S06 was started in an earlier run that stopped before its tests and commit (no "Resume" marker was written). This run reviewed that uncommitted code against §2.8, fixed it and finished every step.
+- `lib/core/gen/piece_generator.dart`: `PieceGenerator.deal(rng, board, score:, prism:)` → `Deal(tray, rerolls, allFit, anyFit)`; mercy semantics D025, color draw D026; `PieceGenerator.dailySeed(date)` = yyyymmdd (D029). It only consumes the `Rng`.
+- `GameEngine`: the S05 stub deal is gone; step 11 uses `generator` with the post-turn board and score. New `newGame({seed, board, best, mode})` (first deal; `isOver` if nothing fits) and `preview(state, slot, row, col)` (steps 1–10 + tray removal; no deal, game over check, undo snapshot or Rng use; for the bots and the drag preview). `Dealt` gained `rerolls`. `fitsAnywhere` is allocation-free. Mojibake (`Â§`) in `game_engine.dart` comments from an earlier session was repaired; nothing else in the repo had it.
+- `lib/core/bot/bot_player.dart` (exported from `core.dart`): `BotPlayer.greedy()` / `.heuristic(weights:)`, `chooseMove`, `play(seed:, board:, mode:, maxTurns:, keepStates:)` → `BotRun` (`eventLog` canonical JSON, `eventLogHash` FNV-1a 32, D027). `BotWeights` (+ `fromJson` for CLI overrides); the **color weights** are `BotWeights.colorWeightNames` (`gems`, `nearGem3`, `nearGem2`, `linePurity`), and `withoutColor()` zeroes them for S06b.
+- **Bot calibration (D028):** the first-draft heuristic lost to greedy (median 35 placements). A 6-set sweep picked nearGem3 8 / nearGem2 0 / linePurity 3: on 41 seeds, color-on median 89 placements / 12,231 score, color-off 76 / 8,658, greedy 85 / 8,786. These are rough numbers; S06b measures them properly over 10,000 games.
+- **For S06b:** build `tool/simulate.dart` on `BotPlayer.play` (about 0.2 s per heuristic game on the VM). `Dealt.rerolls` gives the mercy re-roll rate. Any rule change alters the determinism hashes: re-record with `dart run tool/determinism_web_check.dart record` and say so in DECISIONS (see CLAUDE.md).
+- Tests: 63 new (generator 25, including an exact 5,000-deal mercy-rule check against a reference draw; deal/preview integration 12; bot 24; determinism 2). Phase 1 total: 235 in `test/core` + 12 active in the spec §2 group = 247 (≥ 70). Full suite 253 passed, 3 skipped (S07/S45 placeholders). `flutter analyze` 0 issues. dart2js check: all 100 hashes match.
+- `docs/reports/P1_sample_logs.md`: 3 games (seeds 1–3) plus a depth-3 burst-chain turn (seed 2, placement 16) with ASCII boards and its full event log, checked by hand against §2.4/§2.5 (score 1,487).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -85,11 +88,11 @@ S05: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P1.2 `Rng` (xorshift128+, serializable state).
 - [x] P1.3 `GameEngine.place` implementing the exact resolution order in §2.4, with `ResolutionResult` …
 - [x] P1.4 `ScoreCalculator` (§2.5), `StreakTracker` (§2.7), `PrismMeter` and `PrismPiece` (§2.6).
-- [ ] P1.5 `PieceGenerator` (§2.8) with the mercy rule and color weighting.
+- [x] P1.5 `PieceGenerator` (§2.8) with the mercy rule and color weighting.
 - [x] P1.6 `GameConfig` with every number from §2. Add the §2 asserts to the spec conformance test.
-- [ ] P1.7 `BotPlayer`: `greedy` (best immediate score) and `heuristic` (score plus board-health features: …
-- [ ] P1.8 Tests (≥ 70): every resolution step, simultaneous row and column clears, fusion scan order, …
-- [ ] P1.9 Determinism test: the same seed and the same moves produce the same event log hash, across 100 …
+- [x] P1.7 `BotPlayer`: `greedy` (best immediate score) and `heuristic` (score plus board-health features: …
+- [x] P1.8 Tests (≥ 70): every resolution step, simultaneous row and column clears, fusion scan order, …
+- [x] P1.9 Determinism test: the same seed and the same moves produce the same event log hash, across 100 …
 - [ ] P1.10 Rules simulation gate (S06b), run **before any visual work** so that a broken core loop is …
 ### Phase 2 — Visual Foundation (the look gets locked here)
 - [ ] P2.1 `tokens.dart`, `motion.dart`, `typography.dart` (bundle Unbounded and Outfit). Complete the …
@@ -170,3 +173,4 @@ S05: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-13 | S03 — P1.1 P1.2 | Steps 1–9 ✅. Immutable models, 37-shape catalog with rotation map, BoardState JSON/ASCII, cross-platform deterministic Rng with seed-42 goldens. Auto decisions D010–D015. No USER_ACTIONS items. Next: S04. |
 | 2026-11-13 | S04 — P1.3 (part 1) | Steps 1–9 ✅. GameEvent hierarchy, ResolutionResult, immutable GameState, GameEngine.place steps 1–2 and 4–7 (validate, place, fusion, line detection with purity, clear with ice/stone, burst BFS). 47 tests. Auto decisions D016–D018. No USER_ACTIONS items. Next: S05. |
 | 2026-11-13 | S05 — P1.3 (part 2) P1.4 P1.6 | Steps 1–9 ✅. GameConfig with all §2 numbers, ScoreCalculator (exact), StreakTracker, PrismMeter, PrismPiece recolor, engine steps 3 and 8–12 with a placeholder deal, Undo; spec §2 conformance group active. 78 new tests. Auto decisions D019–D024. No USER_ACTIONS items. Next: S06. |
+| 2026-11-14 | S06 — P1.5 P1.7 P1.8 (top-up) P1.9 | Steps 1–8 ✅. Resumed uncommitted S06 work: PieceGenerator (mercy rule, color bias, Prism slot, Daily seed), generator wired into the engine with `newGame`/`preview`, BotPlayer greedy + heuristic (weights calibrated, color weights marked), 100-game determinism hashes verified on VM and dart2js (canonical event-log JSON), sample logs report. 63 new tests (253 total). Auto decisions D025–D029. No USER_ACTIONS items. Next: S06b. |

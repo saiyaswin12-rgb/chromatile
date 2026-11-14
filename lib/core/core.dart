@@ -4,6 +4,7 @@
 /// `dart:io`; `test/arch/pure_core_test.dart` enforces this.
 library;
 
+export 'bot/bot_player.dart';
 export 'config/game_config.dart';
 export 'engine/game_engine.dart';
 export 'engine/game_event.dart';
@@ -13,6 +14,7 @@ export 'engine/prism_piece.dart';
 export 'engine/resolution_result.dart';
 export 'engine/score_calculator.dart';
 export 'engine/streak_tracker.dart';
+export 'gen/piece_generator.dart';
 export 'gen/rng.dart';
 export 'model/board_state.dart';
 export 'model/cell.dart';

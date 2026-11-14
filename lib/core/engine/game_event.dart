@@ -417,13 +417,17 @@ final class MeterChanged extends GameEvent {
   };
 }
 
-/// §2.4 step 11: a new tray was dealt.
+/// §2.4 step 11: a new tray was dealt by `PieceGenerator` (§2.8).
 final class Dealt extends GameEvent {
-  const Dealt({required this.pieces});
+  const Dealt({required this.pieces, this.rerolls = 0});
 
   /// The 3 dealt pieces in [TraySlot] order (the Prism Piece, if any, is in
   /// the right slot).
   final List<Piece> pieces;
+
+  /// Whole-deal re-rolls the mercy rule used for this deal (for the rules
+  /// simulation's re-roll rate, P1.10).
+  final int rerolls;
 
   @override
   String get type => 'dealt';
@@ -432,6 +436,7 @@ final class Dealt extends GameEvent {
   Map<String, Object?> toJson() => {
     'type': type,
     'pieces': [for (final p in pieces) p.toJson()],
+    'rerolls': rerolls,
   };
 }
 

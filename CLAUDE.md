@@ -27,6 +27,8 @@ foreach ($v in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME',
 | Analyze | `flutter analyze` (must be 0 issues) |
 | Capture screenshots (§9.2) | `cd tool; npm run capture` (from S07: `tool/screenshots/capture.mjs`) |
 | Rng web determinism check | `dart compile js -o build/rng_web_check.js tool/rng_web_check.dart; node build/rng_web_check.js` (`flutter test --platform chrome` stalls on a CanvasKit fetch here) |
+| Game determinism check, VM + web (P1.9) | `dart run tool/determinism_web_check.dart`, then `dart compile js -O2 -o build/determinism_web_check.js tool/determinism_web_check.dart; node build/determinism_web_check.js` (~1 min). After an intended rule/generator/bot change: `dart run tool/determinism_web_check.dart record`, paste into `test/core/bot/determinism_hashes.dart`, log it in DECISIONS |
+| Sample game logs | `dart run tool/sample_logs.dart` → `docs/reports/P1_sample_logs.md` |
 | Simulate rules (P1.10) | `dart run tool/simulate.dart` (from S06b) |
 | Profile build | `flutter run --profile` |
 
