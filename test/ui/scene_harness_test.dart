@@ -1,11 +1,30 @@
 import 'package:chromatile/app.dart';
 import 'package:chromatile/debug/scene_harness.dart';
 import 'package:chromatile/debug/scenes/tokens_swatch.dart';
+import 'package:chromatile/game/vfx/sky/sky_renderer.dart';
+import 'package:chromatile/game/vfx/sky/sky_tilt.dart';
 import 'package:chromatile/theme/typography.dart';
+import 'package:chromatile/ui/kit/sky_background.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'real_fonts.dart';
+
+/// Opens scene [id] like the app does: the preloads (shader, …) finish for
+/// real, then the host's two frames run.
+Future<void> pumpScene(WidgetTester tester, String id) async {
+  await tester.runAsync(
+    () => Future.wait([for (final load in SceneHarness.preloads) load()]),
+  );
+  await tester.pumpWidget(
+    ChromatileApp(scene: SceneRequest(id, Duration.zero)),
+  );
+  // The preload futures completed in the real zone, so the host's `then`
+  // runs on the real microtask queue: give it one real turn.
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+  await tester.pump();
+}
 
 void main() {
   setUpAll(loadRealFonts);
@@ -56,12 +75,7 @@ void main() {
       tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        const ChromatileApp(
-          scene: SceneRequest('tokens_swatch', Duration.zero),
-        ),
-      );
-      await tester.pump();
+      await pumpScene(tester, 'tokens_swatch');
       expect(find.byType(TokensSwatchScene), findsOneWidget);
       expect(find.text('CHROMATILE'), findsOneWidget);
       expect(find.byType(FixedDigitText), findsNWidgets(2));
@@ -71,11 +85,38 @@ void main() {
   }
 
   testWidgets('an unknown scene says so instead of crashing', (tester) async {
-    await tester.pumpWidget(
-      const ChromatileApp(scene: SceneRequest('nope', Duration.zero)),
-    );
-    await tester.pump();
+    await pumpScene(tester, 'nope');
     expect(find.textContaining('Unknown scene "nope"'), findsOneWidget);
+  });
+
+  for (final id in const ['sky_default', 'sky_tint_orchid', 'sky_reduced']) {
+    testWidgets('$id loads the sky shader and paints it', (tester) async {
+      await pumpScene(tester, id);
+      expect(SkyRenderer.instance, isNotNull);
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(SkyBackground),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      expect(paint.painter, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('SkyParams value equality and tilt easing', () {
+    expect(const SkyParams(warmth: 0.5), const SkyParams(warmth: 0.5));
+    expect(
+      const SkyParams().copyWith(reducedMotion: true),
+      const SkyParams(reducedMotion: true),
+    );
+    // A quarter second of easing closes the whole gap; less closes part.
+    expect(
+      SkyTilt.ease(Offset.zero, const Offset(6, -6), 0.25),
+      const Offset(6, -6),
+    );
+    expect(SkyTilt.ease(Offset.zero, const Offset(6, 0), 0.125).dx, 3);
+    expect(SkyTilt.instance.target, Offset.zero); // no sensor in tests
   });
 
   testWidgets('FixedDigitText gives every digit the same width', (

@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline   **Phase:** P2   **Status:** done
-**Next action:** Run S08 (Living Sky background, P2.2).
+**Current session:** S08 — Living Sky background   **Phase:** P2   **Status:** in progress (steps 1–6 done; resume at step 7)
+**Next action:** Resume S08 at step 7 (measure the sky frame cost: `flutter build apk --profile --dart-define=SCENE=sky_bench`, install on `chromatile_pixel`, read the `SKY_BENCH` logcat line). The first attempt was stopped by Claude Code because the machine was critically low on memory (7.9 GB total); free memory first. Steps 1–6 are done (step 6 at the iteration cap: Distinctiveness 3, logged in `docs/reports/visual_debt.md`).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none

@@ -1,8 +1,12 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/model/chroma_color.dart';
+import '../game/vfx/sky/sky_renderer.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
+import '../ui/kit/sky_background.dart';
 import 'scene_ready.dart';
+import 'scenes/sky_bench.dart';
 import 'scenes/tokens_swatch.dart';
 
 /// Which scene to show and at what frozen time (BUILD_PLAN §9.1).
@@ -82,7 +86,24 @@ abstract final class SceneHarness {
   /// The registered scenes, in capture order. Phases add theirs here.
   static final Map<String, SceneBuilder> scenes = {
     'tokens_swatch': (context, s) => const TokensSwatchScene(),
+    'sky_default': (context, s) => const SkyBackground(),
+    'sky_tint_orchid': (context, s) => SkyBackground(
+      params: SkyParams(
+        tint: Tokens.swatch(ChromaColor.orchid).base,
+        tintStrength: 1,
+      ),
+    ),
+    'sky_reduced': (context, s) =>
+        const SkyBackground(params: SkyParams(reducedMotion: true)),
+    'sky_bench': (context, s) => const SkyBenchScene(),
   };
+
+  /// Scenes that run live instead of freezing time (benchmarks).
+  static const Set<String> liveScenes = {'sky_bench'};
+
+  /// Async assets every scene needs before it can render its final frame
+  /// (shaders, atlases). The host waits for all of them.
+  static final List<Future<Object?> Function()> preloads = [SkyRenderer.load];
 }
 
 /// Shows the scene [request] asks for, frozen at its time, and signals the
@@ -97,12 +118,23 @@ class SceneHost extends StatefulWidget {
 }
 
 class _SceneHostState extends State<SceneHost> {
+  bool _loaded = false;
+
   @override
   void initState() {
     super.initState();
-    SceneClock.freeze(widget.request.t);
-    // Two frames: the first lays out and loads glyphs, the second paints
-    // with them; then the capture tool may take its screenshot.
+    final live = SceneHarness.liveScenes.contains(widget.request.id);
+    SceneClock.freeze(live ? null : widget.request.t);
+    Future.wait([for (final load in SceneHarness.preloads) load()]).then((_) {
+      if (!mounted) return;
+      setState(() => _loaded = true);
+      _markReadyAfterTwoFrames();
+    }, onError: (Object e) => markSceneReady('error:preload failed: $e'));
+  }
+
+  // Two frames: the first lays out and loads glyphs, the second paints with
+  // them; then the capture tool may take its screenshot.
+  void _markReadyAfterTwoFrames() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final known = SceneHarness.scenes.containsKey(widget.request.id);
@@ -118,6 +150,7 @@ class _SceneHostState extends State<SceneHost> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_loaded) return const ColoredBox(color: Tokens.bgDeep);
     final builder = SceneHarness.scenes[widget.request.id];
     if (builder == null) return _UnknownScene(widget.request.id);
     return builder(

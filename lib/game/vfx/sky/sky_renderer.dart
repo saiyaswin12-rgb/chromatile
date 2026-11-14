@@ -1,0 +1,230 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/painting.dart';
+
+import '../../../theme/motion.dart';
+import '../../../theme/tokens.dart';
+
+/// Gameplay inputs to the sky (BUILD_PLAN §3.7): the Prism Clear tint, the
+/// streak warmth, reduce-motion and the device-tilt parallax.
+@immutable
+final class SkyParams {
+  const SkyParams({
+    this.tint,
+    this.tintStrength = 0,
+    this.warmth = 0,
+    this.reducedMotion = false,
+    this.parallax = Offset.zero,
+  });
+
+  /// Color the sky shifts toward (a Prism Clear's line color), or null.
+  final Color? tint;
+
+  /// 0–1: how far toward [tint] (animated by the Prism Clear VFX).
+  final double tintStrength;
+
+  /// 0–1: gold warmth for a high streak.
+  final double warmth;
+
+  /// Reduce motion: the nebula freezes and half the motes are drawn.
+  final bool reducedMotion;
+
+  /// Tilt parallax in dp (each mote depth moves a fraction of it).
+  final Offset parallax;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkyParams &&
+      other.tint == tint &&
+      other.tintStrength == tintStrength &&
+      other.warmth == warmth &&
+      other.reducedMotion == reducedMotion &&
+      other.parallax == parallax;
+
+  @override
+  int get hashCode =>
+      Object.hash(tint, tintStrength, warmth, reducedMotion, parallax);
+
+  SkyParams copyWith({
+    Color? tint,
+    double? tintStrength,
+    double? warmth,
+    bool? reducedMotion,
+    Offset? parallax,
+  }) => SkyParams(
+    tint: tint ?? this.tint,
+    tintStrength: tintStrength ?? this.tintStrength,
+    warmth: warmth ?? this.warmth,
+    reducedMotion: reducedMotion ?? this.reducedMotion,
+    parallax: parallax ?? this.parallax,
+  );
+}
+
+/// Paints the Living Sky: `shaders/sky.frag` for the gradient, nebula and
+/// lamp haze, then the light motes as one `drawAtlas` call of a pre-baked
+/// soft sprite (D036). One shared instance serves the `SkyBackground`
+/// widget and the Flame `SkyComponent` ([load]).
+///
+/// Everything is a pure function of the time it is given, so a frozen
+/// `SceneClock` freezes the sky exactly.
+final class SkyRenderer {
+  SkyRenderer._(this._shader, this._sprite);
+
+  static Future<SkyRenderer>? _loading;
+  static SkyRenderer? _instance;
+
+  /// The shared renderer once [load] has finished, else null.
+  static SkyRenderer? get instance => _instance;
+
+  /// Loads the shader and bakes the mote sprite once; later calls return
+  /// the same renderer.
+  static Future<SkyRenderer> load() => _loading ??= () async {
+    final program = await ui.FragmentProgram.fromAsset('shaders/sky.frag');
+    return _instance = SkyRenderer._(program.fragmentShader(), _bakeSprite());
+  }();
+
+  final ui.FragmentShader _shader;
+  final ui.Image _sprite;
+
+  /// Motes drawn normally: the middle of §3.7's 40–60; half in reduce-motion.
+  static const int moteCount = (Tokens.motesMin + Tokens.motesMax) ~/ 2;
+
+  // Per depth (far → near): sprite radius (dp), upward speed (dp/s),
+  // share of the tilt parallax. Not spec values: the look of the motes.
+  static const List<double> _radius = [2.4, 4.0, 7.0];
+  static const List<double> _speed = [6, 10, 16];
+  static const List<double> _parallaxShare = [0.35, 0.65, 1];
+
+  static const double _spriteSize = 64;
+
+  /// A soft white disc; motes are this sprite tinted per instance.
+  static ui.Image _bakeSprite() {
+    final recorder = ui.PictureRecorder();
+    const r = _spriteSize / 2;
+    Canvas(recorder).drawCircle(
+      const Offset(r, r),
+      r,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          const Offset(r, r),
+          r,
+          const [Color(0xFFF4EEFF), Color(0xB3F4EEFF), Color(0x00F4EEFF)],
+          const [0, 0.30, 1],
+        ),
+    );
+    return recorder.endRecording().toImageSync(
+      _spriteSize.toInt(),
+      _spriteSize.toInt(),
+    );
+  }
+
+  /// Paints the sky into [size] at [time].
+  void paint(
+    Canvas canvas,
+    Size size, {
+    required Duration time,
+    SkyParams params = const SkyParams(),
+  }) {
+    if (size.isEmpty) return;
+    final t = time.inMicroseconds / 1e6;
+    _setUniforms(size, t, params);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = _shader);
+    _paintMotes(canvas, size, t, params);
+  }
+
+  void _setUniforms(Size size, double t, SkyParams p) {
+    var i = 0;
+    void f(double v) => _shader.setFloat(i++, v);
+    void rgb(Color c) {
+      f(c.r);
+      f(c.g);
+      f(c.b);
+    }
+
+    f(size.width);
+    f(size.height);
+    f(t);
+    // Reduce motion freezes the nebula (§3.7) at a fixed phase.
+    f(p.reducedMotion ? 0 : t);
+    rgb(Tokens.bgMid);
+    rgb(Tokens.bgDeep);
+    rgb(Tokens.bgGlow);
+    rgb(Tokens.lampWarm);
+    rgb(Tokens.gold);
+    rgb(p.tint ?? Tokens.bgMid);
+    f(p.tint == null ? 0 : p.tintStrength.clamp(0, 1));
+    f(p.warmth.clamp(0, 1));
+    f(Tokens.nebulaAlpha);
+    f(Tokens.lampHazeAlpha);
+    f(Tokens.lampFlicker);
+    f(Motion.lampFlickerCycle.inMicroseconds / 1e6);
+    f(Motion.nebulaDriftA);
+    f(Motion.nebulaDriftB);
+    f(p.parallax.dx);
+    f(p.parallax.dy);
+  }
+
+  /// A stable pseudo-random value in [0, 1) for mote [i], channel [k].
+  static double _h(int i, int k) {
+    final x = math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+    return x - x.floorToDouble();
+  }
+
+  void _paintMotes(Canvas canvas, Size size, double t, SkyParams p) {
+    final count = p.reducedMotion ? moteCount ~/ 2 : moteCount;
+    final transforms = <RSTransform>[];
+    final rects = <Rect>[];
+    final colors = <Color>[];
+    const src = Rect.fromLTWH(0, 0, _spriteSize, _spriteSize);
+    const margin = 24.0;
+    final span = size.height + 2 * margin;
+    for (var i = 0; i < count; i++) {
+      final depth = i % Tokens.moteDepths;
+      final radius = _radius[depth] * (0.8 + 0.4 * _h(i, 4));
+      final scale = radius * 2 / _spriteSize;
+      // Upward drift, wrapping from the top back to below the bottom.
+      final y0 = _h(i, 2) * span;
+      final y = (y0 - _speed[depth] * t) % span - margin;
+      final sway = math.sin(t * 0.35 + _h(i, 3) * 6.283) * (3 + 2 * depth);
+      final x = _h(i, 1) * size.width + sway;
+      final shift = p.parallax * _parallaxShare[depth];
+      final cx = x + shift.dx;
+      final cy = y + shift.dy;
+      transforms.add(
+        RSTransform.fromComponents(
+          rotation: 0,
+          scale: scale,
+          anchorX: _spriteSize / 2,
+          anchorY: _spriteSize / 2,
+          translateX: cx,
+          translateY: cy,
+        ),
+      );
+      rects.add(src);
+      // Dust in lamplight: motes near the top-left lamp sit toward the top
+      // of the §3.7 alpha range, far ones toward the bottom (§3.1: every
+      // light cue agrees with the one lamp).
+      final lampDistance = math.min(
+        1,
+        Offset(cx, cy).distance / (size.shortestSide * 1.3),
+      );
+      final lit = 0.35 * _h(i, 5) + 0.65 * (1 - lampDistance);
+      final alpha =
+          Tokens.moteAlphaMin +
+          (Tokens.moteAlphaMax - Tokens.moteAlphaMin) * lit;
+      final base = _h(i, 6) < 0.55 ? Tokens.gold : Tokens.textHigh;
+      colors.add(base.withValues(alpha: alpha));
+    }
+    canvas.drawAtlas(
+      _sprite,
+      transforms,
+      rects,
+      colors,
+      BlendMode.modulate,
+      null,
+      Paint()..filterQuality = FilterQuality.low,
+    );
+  }
+}
