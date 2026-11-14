@@ -282,9 +282,9 @@ void main() {
     }
 
     for (final (score, t1, t2, t3) in [
-      (0, 0.55, 0.40, 0.05),
-      (1500, 0.35, 0.48, 0.17),
-      (5000, 0.25, 0.50, 0.25),
+      (0, 0.50, 0.42, 0.08),
+      (1500, 0.30, 0.50, 0.20),
+      (5000, 0.20, 0.50, 0.30),
     ]) {
       test('tier weights at score $score are $t1 / $t2 / $t3', () {
         final counts = tierCounts(score);
@@ -297,10 +297,10 @@ void main() {
     }
 
     test('the score band edges pick the next band', () {
-      expect(_config.tierBandFor(1499).t3, 0.05);
-      expect(_config.tierBandFor(1500).t3, 0.17);
-      expect(_config.tierBandFor(4999).t3, 0.17);
-      expect(_config.tierBandFor(5000).t3, 0.25);
+      expect(_config.tierBandFor(1499).t3, 0.08);
+      expect(_config.tierBandFor(1500).t3, 0.20);
+      expect(_config.tierBandFor(4999).t3, 0.20);
+      expect(_config.tierBandFor(5000).t3, 0.30);
     });
 
     test('shapes are uniform within a tier', () {

@@ -54,9 +54,9 @@ void main() {
     });
 
     test('§2.5 Gem Burst, Pristine and streak multiplier', () {
-      expect(c.gemBurstPoints, 150);
+      expect(c.gemBurstPoints, 100);
       expect(c.gemBurstDepthBonus, 0.5);
-      expect(c.burstCellPoints, 5);
+      expect(c.burstCellPoints, 3);
       expect(c.pristineBonus, 1000);
       expect(c.streakMultipliers, [1, 1.5, 2, 2.5, 3, 4]);
     });
@@ -79,9 +79,9 @@ void main() {
 
     test('§2.8 tier weights by score band', () {
       expect(c.tierBands, const [
-        TierBand(minScore: 0, t1: 0.55, t2: 0.40, t3: 0.05),
-        TierBand(minScore: 1500, t1: 0.35, t2: 0.48, t3: 0.17),
-        TierBand(minScore: 5000, t1: 0.25, t2: 0.50, t3: 0.25),
+        TierBand(minScore: 0, t1: 0.50, t2: 0.42, t3: 0.08),
+        TierBand(minScore: 1500, t1: 0.30, t2: 0.50, t3: 0.20),
+        TierBand(minScore: 5000, t1: 0.20, t2: 0.50, t3: 0.30),
       ]);
       expect(c.tierBandFor(1499).minScore, 0);
       expect(c.tierBandFor(1500).minScore, 1500);

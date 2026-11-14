@@ -78,18 +78,18 @@ void main() {
       expect(s2.total, 1925);
     });
 
-    test('gem burst: +150 × (1 + 0.5 × (d − 1)) plus +5 per removed cell', () {
-      expect(scorer.score(cellsPlaced: 0, burstDepths: [1]).total, 150);
-      expect(scorer.score(cellsPlaced: 0, burstDepths: [2]).total, 225);
-      expect(scorer.score(cellsPlaced: 0, burstDepths: [1, 2, 3]).total, 675);
+    test('gem burst: +100 × (1 + 0.5 × (d − 1)) plus +3 per removed cell', () {
+      expect(scorer.score(cellsPlaced: 0, burstDepths: [1]).total, 100);
+      expect(scorer.score(cellsPlaced: 0, burstDepths: [2]).total, 150);
+      expect(scorer.score(cellsPlaced: 0, burstDepths: [1, 2, 3]).total, 450);
       final s = scorer.score(
         cellsPlaced: 0,
         burstDepths: [1, 1, 2],
         cellsClearedByBursts: 11,
       );
-      expect(s.bursts, 525);
-      expect(s.burstCells, 55);
-      expect(s.total, 580);
+      expect(s.bursts, 350);
+      expect(s.burstCells, 33);
+      expect(s.total, 383);
     });
 
     test('Pristine adds 1000', () {
@@ -121,8 +121,8 @@ void main() {
         pristine: true,
         streak: 3,
       );
-      // (250 + 150 + 15 + 1000) × 2.5 = 3537.5 → 3537, + 4 placement.
-      expect(s.total, 3541);
+      // (250 + 100 + 9 + 1000) × 2.5 = 3397.5 → 3397, + 4 placement.
+      expect(s.total, 3401);
     });
 
     test('a config override changes the result', () {

@@ -265,7 +265,7 @@ Each piece in a deal gets one color (see §2.8), except the **Prism Piece** (§2
 | p | ≤ 4 | 5 | 6 | 7 | 8 (Prism line) |
 |---|---|---|---|---|---|
 | purityFactor | 1 | 1.25 | 1.5 | 2 | 4 |
-- **Gem Burst:** +150 per gem burst × `(1 + 0.5 × (d − 1))`, plus +5 per cell removed by bursts.
+- **Gem Burst:** +100 per gem burst × `(1 + 0.5 × (d − 1))`, plus +3 per cell removed by bursts. (S06b tuned these from 150 and 5; D030.)
 - **Pristine** (board completely empty after resolution): +1000.
 - **Streak multiplier** applies to everything except placement points: `mult = [1, 1.5, 2, 2.5, 3, 4][min(streak, 5)]`, using the streak *after* this turn's update.
 - Round the total down to an integer at the end of the calculation.
@@ -282,13 +282,13 @@ Each piece in a deal gets one color (see §2.8), except the **Prism Piece** (§2
 
 ### 2.8 Piece generator (`PieceGenerator`)
 - Use the seeded `Rng` (xorshift128+, implemented in core, never `dart:math Random`) so a seed always produces the same game.
-- **Tier weights** by current score:
+- **Tier weights** by current score (S06b tuned the table; D030):
 
 | Score band | T1 | T2 | T3 |
 |---|---|---|---|
-| 0–1,499 | 0.55 | 0.40 | 0.05 |
-| 1,500–4,999 | 0.35 | 0.48 | 0.17 |
-| 5,000+ | 0.25 | 0.50 | 0.25 |
+| 0–1,499 | 0.50 | 0.42 | 0.08 |
+| 1,500–4,999 | 0.30 | 0.50 | 0.20 |
+| 5,000+ | 0.20 | 0.50 | 0.30 |
 
   Shapes within a tier are chosen uniformly.
 - **Mercy rule:** at least 1 piece of the 3 must fit on the current board. Re-roll the whole deal up to 20 times. In the 0–1,499 band, **all 3** must fit individually (up to 20 re-rolls, then fall back to the "at least 1" rule).

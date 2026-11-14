@@ -144,9 +144,9 @@ void main() {
         'meterChanged',
       ]);
       expect(result.lines.map((l) => l.purity), [8, 7, 7]);
-      // Lines: 120 × (4 + 2 + 2) = 960; burst 150 + 2 removed cells × 5;
+      // Lines: 120 × (4 + 2 + 2) = 960; burst 100 + 2 removed cells × 3;
       // Pristine 1000 (the burst empties row 3); × 1.5 (streak 1); + 3.
-      expect(result.points, 3 + ((960 + 150 + 10 + 1000) * 1.5).floor());
+      expect(result.points, 3 + ((960 + 100 + 6 + 1000) * 1.5).floor());
       final meter = result.eventsOf<MeterChanged>().single;
       expect(meter.charge, 3);
       expect(meter.filled, isTrue);

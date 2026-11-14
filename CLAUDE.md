@@ -29,7 +29,7 @@ foreach ($v in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME',
 | Rng web determinism check | `dart compile js -o build/rng_web_check.js tool/rng_web_check.dart; node build/rng_web_check.js` (`flutter test --platform chrome` stalls on a CanvasKit fetch here) |
 | Game determinism check, VM + web (P1.9) | `dart run tool/determinism_web_check.dart`, then `dart compile js -O2 -o build/determinism_web_check.js tool/determinism_web_check.dart; node build/determinism_web_check.js` (~1 min). After an intended rule/generator/bot change: `dart run tool/determinism_web_check.dart record`, paste into `test/core/bot/determinism_hashes.dart`, log it in DECISIONS |
 | Sample game logs | `dart run tool/sample_logs.dart` → `docs/reports/P1_sample_logs.md` |
-| Simulate rules (P1.10) | `dart run tool/simulate.dart` (from S06b) |
+| Simulate rules (P1.10) | `dart run tool/simulate.dart [--bot greedy or heuristic] [--games N] [--color off] [--set key=value] [--label L]` → `build/sim/L.json` (10,000 heuristic games ≈ 5 min, 4 isolates); `--trace SEED` writes one game turn by turn. Tables: `dart run tool/sim_report.dart --on A --off B A=… B=…`; histogram: `node tool/sim_chart.mjs out.png label=summary.json …` |
 | Profile build | `flutter run --profile` |
 
 ## Architecture map (BUILD_PLAN §8.2)
