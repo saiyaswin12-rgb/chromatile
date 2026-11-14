@@ -1,9 +1,9 @@
 # Progress
-**Current session:** S12 — UI kit   **Phase:** P2   **Status:** done
-**Next action:** Run S13 (Phase 2 visual review & look lock; ends at GATE-S13).
+**Current session:** S13 — Phase 2 visual review & look lock   **Phase:** P2   **Status:** done — waiting at GATE-S13
+**Next action:** Wait for GATE-S13 (USER_ACTIONS.md). When it is ticked or waived: process FEEDBACK.md, log the look lock, then run S14.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
-**Open human gate:** none
+**Open human gate:** GATE-S13 (Phase 2 look review) — see USER_ACTIONS.md
 
 ## Session checklist   (✅ done · ⏸ done except deferred user steps · ⚠️ partial · [ ] not started)
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
@@ -19,7 +19,7 @@
 - ✅ S10 — Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion (P2.4)
 - ✅ S11 — Board slab, rim, wells, ice & stone, placement preview look (P2.5)
 - ✅ S12 — UI kit (P2.6)
-- [ ] S13 — Phase 2 visual review & look lock (P2.7 (completion) P2.9) 🚦 GATE-S13
+- ✅ S13 — Phase 2 visual review & look lock (P2.7 (completion) P2.9) 🚦 GATE-S13
 - [ ] S14 — Game wiring, board & tray components, game screen layout (P3.1)
 - [ ] S15 — Drag & drop (P3.2)
 - [ ] S16 — EventPlayer, placement squash, line clear VFX, particles (P3.3 P3.6)
@@ -63,12 +63,13 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S12: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
-- `lib/ui/kit/`: `GlassButton` (primary/secondary, pointer-driven 3 dp press + spring release, disabled, icon + label), `GlassPanel`, `ChromaIcon` (16 kinds: pause, gear, shop, trophy, calendar, map, coin, rotate, hammer, shuffle, undo, sound, soundOff, haptic, close, back), `CoinCounter`, `GlassToggle`, `GlassSlider`, `GemKnobPainter`, `ChromatileScrollBehavior` (wired into `app.dart`). D041.
-- `test/arch/no_material_test.dart`: nothing under `lib/` may import Material or Cupertino.
-- Scene `ui_kit_gallery` (every component in every state) captured, reviewed against the §3.9 Never list: passes. Full P2 set recaptured (13 scenes, contact sheet) ready for S13.
-- Haptics on UI taps (§4.8) are not wired yet: they belong to the haptics service (S27/S30 settings).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 321 passed, 1 skipped (§7, S45).
+S13: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ (fixes made; remaining component-level 3s logged, the composition scores 4) · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅ (GATE-S13 opened)
+- Competitor grid: `tool/screenshots/competitor_grid.mjs` (19 original procedural mocks). Pass 1 with `board_midgame`: "not much" sets it apart. Signatures strengthened with the composed screen `look_midgame` (HUD + `ScoreDisplay` + board + walnut `Workbench`, `lib/game/tray/workbench.dart`, `lib/ui/hud/score_display.dart`, new crown icon). Pass 2: distinct (cool sky over warm lamp-lit wood). D042.
+- Full §9.3 score table, spec-fidelity differences and the Android comparison are in `docs/reports/P2.md`; Android captures in `docs/screenshots/P2/android/` (+ `web_vs_android.png`). Two layout bugs found there and fixed (HUD safe area, gallery icon grid), with an Android-shaped widget test.
+- Provisional reference set: `docs/screenshots/reference/` (14 scenes + contact sheet + competitor grid).
+- **For S14:** reuse `Workbench` (tray look) and `ScoreDisplay`; the game screen layout is already sketched in `lib/debug/scenes/look_scenes.dart` (HUD in a top SafeArea, board centred, bench at 24% height).
+- **On gate pass:** process FEEDBACK first (apply look changes, recapture the reference set if the look changed), log the look lock in DECISIONS (`user`, or `auto` if waived), then S14.
+- End ritual: `flutter analyze` 0 issues; `flutter test` 324 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -98,9 +99,9 @@ S12: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P2.4 `caustic.frag` shimmer, `gem_sweep.frag` for the Gem crystal (§3.5), and `dispersion.frag` for …
 - [x] P2.5 Board slab, rim light, outer glow and empty wells (§3.6). Render ice, stone and cracked stone …
 - [x] P2.6 UI kit (§6.1): GlassButton, GlassPanel, ChromaIcon set, CoinCounter, Toggle, Slider.
-- [ ] P2.7 `SceneHarness` with the scenes `board_empty`, `board_midgame` (all 5 colors, 2 gems, ice and …
+- [x] P2.7 `SceneHarness` with the scenes `board_empty`, `board_midgame` (all 5 colors, 2 gems, ice and …
 - [x] P2.8 `capture.mjs` (§9.2), including a deuteranopia simulation pass and the contact sheet.
-- [ ] P2.9 Run the §9.3 self-review and iterate until every score is ≥ 4.
+- [x] P2.9 Run the §9.3 self-review and iterate until every score is ≥ 4.
 ### Phase 3 — Playable Classic (with real visuals)
 - [ ] P3.1 `ChromatileGame` (Flame) wiring the engine to `BoardComponent` and `TrayComponent`.
 - [ ] P3.2 `DragController`: finger offset, spring follow, snap preview with ghost cells, preview of the …
@@ -178,3 +179,4 @@ S12: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-14 | S10 — P2.4 | Steps 1–7 ✅. Caustic shimmer (one draw per board), Gem crystal with halo and sweep shader, Prism Piece dispersion with rays and sparkles (redesigned twice to win attention), shared noise texture, shader pool, retryable warmed-up loaders; 3 scenes + motion strips reviewed; 8 gems + 64 cells cost 3.4 ms raster on web, 0 janky. Auto decision D039. No new USER_ACTIONS items. Next: S11. |
 | 2026-11-14 | S11 — P2.5 | Steps 1–8 ✅. Board layout, renderer from BoardState (baked slab/halo/scratches/wash/wells + live rim, ice/stone atlas, blocks, caustic, gems, fog), engine-driven placement preview, BoardView; 3 scenes captured and reviewed, all scores ≥ 4. Auto decision D040. No new USER_ACTIONS items. Next: S12. |
 | 2026-11-14 | S12 — P2.6 | Steps 1–7 ✅. Glass UI kit (button, panel, 16 painted icons, coin counter, toggle, slider with gem knobs), no-Material scroll behavior and arch guard, ui_kit_gallery captured and reviewed against the Never list; full P2 set recaptured. Auto decision D041. No new USER_ACTIONS items. Next: S13. |
+| 2026-11-14 | S13 — P2.7 P2.9 | Steps 1–9 ✅. Competitor grid (19 original mocks): board alone read as dark-neon, so the screen was composed with the walnut workbench and gold score (look_midgame) → distinct; full score table, spec-fidelity list, Android check (2 layout bugs fixed), Phase 2 report, provisional reference set. Auto decision D042. USER_ACTIONS: GATE-S13 opened. Stopped at the gate. |

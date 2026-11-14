@@ -143,7 +143,7 @@ async function deuteranopia(src, dst) {
 // Thumbnail grid of every <scene>.png in the phase folder.
 async function contactSheet() {
   const files = readdirSync(outDir)
-    .filter((f) => f.endsWith('.png') && !/_small\.png$|_deut\.png$|^contact_/.test(f))
+    .filter((f) => f.endsWith('.png') && !/_small\.png$|_deut\.png$|^contact_|^competitor_grid/.test(f))
     .sort();
   const thumbs = files.map((f) => ({ name: f.replace(/\.png$/, ''), b64: readFileSync(join(outDir, f)).toString('base64') }));
   const cols = Math.min(6, thumbs.length);

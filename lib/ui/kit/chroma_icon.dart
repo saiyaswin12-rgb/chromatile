@@ -22,6 +22,7 @@ enum ChromaIconKind {
   haptic,
   close,
   back,
+  crown,
 }
 
 /// A glass-style icon: round-capped strokes on a 24-unit grid with a
@@ -310,6 +311,20 @@ class ChromaIconPainter extends CustomPainter {
             ..lineTo(15, 19.5),
           line..strokeWidth = 2.6,
         );
+      case ChromaIconKind.crown:
+        // The best-score crown (§6.2).
+        both(
+          Path()
+            ..moveTo(4, 17.5)
+            ..lineTo(3, 8)
+            ..lineTo(8.5, 12)
+            ..lineTo(12, 5)
+            ..lineTo(15.5, 12)
+            ..lineTo(21, 8)
+            ..lineTo(20, 17.5)
+            ..close(),
+        );
+        canvas.drawLine(const Offset(5, 20.5), const Offset(19, 20.5), line);
     }
     canvas.restore();
   }

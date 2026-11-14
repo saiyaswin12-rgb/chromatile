@@ -10,6 +10,7 @@ import '../theme/typography.dart';
 import '../ui/kit/sky_background.dart';
 import 'scene_ready.dart';
 import 'scenes/board_scenes.dart';
+import 'scenes/look_scenes.dart';
 import 'scenes/skin_scenes.dart';
 import 'scenes/sky_bench.dart';
 import 'scenes/tokens_swatch.dart';
@@ -113,6 +114,7 @@ abstract final class SceneHarness {
     'board_midgame': (context, s) => const BoardMidgameScene(),
     'drag_preview_static': (context, s) => const DragPreviewStaticScene(),
     'ui_kit_gallery': (context, s) => const UiKitGalleryScene(),
+    'look_midgame': (context, s) => const LookMidgameScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).

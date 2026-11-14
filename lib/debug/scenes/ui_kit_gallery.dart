@@ -117,20 +117,20 @@ class UiKitGalleryScene extends StatelessWidget {
                       Text('Glass panel · icons', style: Typography.bodyStrong),
                       const SizedBox(height: 10),
                       Wrap(
-                        spacing: 14,
-                        runSpacing: 12,
+                        spacing: 10, // 6 per row: 6 × 40 + 5 × 10 = 290 ≤ 300
+                        runSpacing: 8,
                         children: [
                           for (final k in ChromaIconKind.values)
                             SizedBox(
-                              width: 54,
+                              width: 40,
                               child: Column(
                                 children: [
-                                  ChromaIcon(k, size: 28),
+                                  ChromaIcon(k, size: 26),
                                   const SizedBox(height: 3),
                                   Text(
                                     k.name,
                                     style: Typography.caption.copyWith(
-                                      fontSize: 9,
+                                      fontSize: 8,
                                     ),
                                   ),
                                 ],
