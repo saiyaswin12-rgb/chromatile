@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S11 — Board slab, rim, wells, ice & stone, placement preview look   **Phase:** P2   **Status:** done
-**Next action:** Run S12 (UI kit, P2.6).
+**Current session:** S12 — UI kit   **Phase:** P2   **Status:** done
+**Next action:** Run S13 (Phase 2 visual review & look lock; ends at GATE-S13).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -18,7 +18,7 @@
 - ⚠️ S09 — Candied Glass block skin & SkinAtlas (P2.3)
 - ✅ S10 — Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion (P2.4)
 - ✅ S11 — Board slab, rim, wells, ice & stone, placement preview look (P2.5)
-- [ ] S12 — UI kit (P2.6)
+- ✅ S12 — UI kit (P2.6)
 - [ ] S13 — Phase 2 visual review & look lock (P2.7 (completion) P2.9) 🚦 GATE-S13
 - [ ] S14 — Game wiring, board & tray components, game screen layout (P3.1)
 - [ ] S15 — Drag & drop (P3.2)
@@ -63,12 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S11: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
-- `lib/game/board/`: `BoardLayout` (§6.2 sizing, `cellRect`, `gemRect`, `cellAt` hit-testing), `BoardRenderer` (paints a core `BoardState`: baked base + rim with `rimIntensity` for §4.4 + ice/stone + blocks + caustic + gems + ice fog + preview), `SpecialCellAtlas` (ice, stone, cracked stone), `BoardPreview.forMove` (from `GameEngine.preview`), `BoardView` widget (SceneClock-aware). D040.
-- **For S14/S15:** the Flame `BoardComponent` should wrap `BoardRenderer` (same paint call); S15's drag preview passes `BoardPreview.forMove(state, slot, row, col)`; `BoardLayout.cellAt` does the hit test.
-- Scenes `board_empty`, `board_midgame` (all colors, 2 gems, 3 ice, 2 stone, 1 cracked), `drag_preview_static` (amber domino → purity-7 row + Gem hint, asserted by a test). Captured at both sizes, reviewed over 1 iteration (wells softened, stone lifted, ice cooled); every criterion ≥ 4.
-- Tests: 10 new (layout, preview purity/gem hint, mid-game board contents, special-cell atlas, 3 scene renders).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 312 passed, 1 skipped (§7, S45).
+S12: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
+- `lib/ui/kit/`: `GlassButton` (primary/secondary, pointer-driven 3 dp press + spring release, disabled, icon + label), `GlassPanel`, `ChromaIcon` (16 kinds: pause, gear, shop, trophy, calendar, map, coin, rotate, hammer, shuffle, undo, sound, soundOff, haptic, close, back), `CoinCounter`, `GlassToggle`, `GlassSlider`, `GemKnobPainter`, `ChromatileScrollBehavior` (wired into `app.dart`). D041.
+- `test/arch/no_material_test.dart`: nothing under `lib/` may import Material or Cupertino.
+- Scene `ui_kit_gallery` (every component in every state) captured, reviewed against the §3.9 Never list: passes. Full P2 set recaptured (13 scenes, contact sheet) ready for S13.
+- Haptics on UI taps (§4.8) are not wired yet: they belong to the haptics service (S27/S30 settings).
+- End ritual: `flutter analyze` 0 issues; `flutter test` 321 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -97,7 +97,7 @@ S11: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P2.3 `BlockSkin` interface and the `candyGlass` skin (all 7 layers from §3.4), with `SkinAtlas` baking.
 - [x] P2.4 `caustic.frag` shimmer, `gem_sweep.frag` for the Gem crystal (§3.5), and `dispersion.frag` for …
 - [x] P2.5 Board slab, rim light, outer glow and empty wells (§3.6). Render ice, stone and cracked stone …
-- [ ] P2.6 UI kit (§6.1): GlassButton, GlassPanel, ChromaIcon set, CoinCounter, Toggle, Slider.
+- [x] P2.6 UI kit (§6.1): GlassButton, GlassPanel, ChromaIcon set, CoinCounter, Toggle, Slider.
 - [ ] P2.7 `SceneHarness` with the scenes `board_empty`, `board_midgame` (all 5 colors, 2 gems, ice and …
 - [x] P2.8 `capture.mjs` (§9.2), including a deuteranopia simulation pass and the contact sheet.
 - [ ] P2.9 Run the §9.3 self-review and iterate until every score is ≥ 4.
@@ -177,3 +177,4 @@ S11: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-14 | S09 — P2.3 | Steps 1–5, 7 ✅; step 6 ⚠️ (Distinctiveness 3; tide/orchid under deuteranopia need glyphs — visual_debt.md). BlockSkin interface, Candied Glass with 4 seeded hand-blown variants and §3.4 layers plus glass cues (D038), glyph paths, SkinAtlas with under/body batching and an LRU cache, two scenes captured and reviewed. Auto decision D038. No new USER_ACTIONS items. Next: S10. |
 | 2026-11-14 | S10 — P2.4 | Steps 1–7 ✅. Caustic shimmer (one draw per board), Gem crystal with halo and sweep shader, Prism Piece dispersion with rays and sparkles (redesigned twice to win attention), shared noise texture, shader pool, retryable warmed-up loaders; 3 scenes + motion strips reviewed; 8 gems + 64 cells cost 3.4 ms raster on web, 0 janky. Auto decision D039. No new USER_ACTIONS items. Next: S11. |
 | 2026-11-14 | S11 — P2.5 | Steps 1–8 ✅. Board layout, renderer from BoardState (baked slab/halo/scratches/wash/wells + live rim, ice/stone atlas, blocks, caustic, gems, fog), engine-driven placement preview, BoardView; 3 scenes captured and reviewed, all scores ≥ 4. Auto decision D040. No new USER_ACTIONS items. Next: S12. |
+| 2026-11-14 | S12 — P2.6 | Steps 1–7 ✅. Glass UI kit (button, panel, 16 painted icons, coin counter, toggle, slider with gem knobs), no-Material scroll behavior and arch guard, ui_kit_gallery captured and reviewed against the Never list; full P2 set recaptured. Auto decision D041. No new USER_ACTIONS items. Next: S13. |

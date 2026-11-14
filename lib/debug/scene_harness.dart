@@ -13,6 +13,7 @@ import 'scenes/board_scenes.dart';
 import 'scenes/skin_scenes.dart';
 import 'scenes/sky_bench.dart';
 import 'scenes/tokens_swatch.dart';
+import 'scenes/ui_kit_gallery.dart';
 import 'scenes/vfx_scenes.dart';
 
 /// Which scene to show and at what frozen time (BUILD_PLAN §9.1).
@@ -111,6 +112,7 @@ abstract final class SceneHarness {
     'board_empty': (context, s) => const BoardEmptyScene(),
     'board_midgame': (context, s) => const BoardMidgameScene(),
     'drag_preview_static': (context, s) => const DragPreviewStaticScene(),
+    'ui_kit_gallery': (context, s) => const UiKitGalleryScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).

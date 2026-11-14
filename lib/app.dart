@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'debug/scene_harness.dart';
 import 'theme/tokens.dart';
 import 'theme/typography.dart';
+import 'ui/kit/app_scroll_behavior.dart';
 
 /// Root widget.
 ///
@@ -31,18 +32,23 @@ class ChromatileApp extends StatelessWidget {
       color: Tokens.bgDeep,
       debugShowCheckedModeBanner: false,
       textStyle: Typography.bodyRegular,
-      builder: (context, _) => request != null
-          ? SceneHost(request: request)
-          : const ColoredBox(
-              color: Tokens.bgDeep,
-              child: Center(
-                child: Text(
-                  'Chromatile',
-                  textDirection: TextDirection.ltr,
-                  style: Typography.displayBold,
+      // No Material anywhere (§3.9): a plain WidgetsApp, and app-wide
+      // scrolling without the platform overscroll glow.
+      builder: (context, _) => ScrollConfiguration(
+        behavior: const ChromatileScrollBehavior(),
+        child: request != null
+            ? SceneHost(request: request)
+            : const ColoredBox(
+                color: Tokens.bgDeep,
+                child: Center(
+                  child: Text(
+                    'Chromatile',
+                    textDirection: TextDirection.ltr,
+                    style: Typography.displayBold,
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }
