@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S10 — Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion   **Phase:** P2   **Status:** done
-**Next action:** Run S11 (Board slab, rim, wells, ice & stone, placement preview look, P2.5).
+**Current session:** S11 — Board slab, rim, wells, ice & stone, placement preview look   **Phase:** P2   **Status:** done
+**Next action:** Run S12 (UI kit, P2.6).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -17,7 +17,7 @@
 - ⚠️ S08 — Living Sky background (P2.2)
 - ⚠️ S09 — Candied Glass block skin & SkinAtlas (P2.3)
 - ✅ S10 — Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion (P2.4)
-- [ ] S11 — Board slab, rim, wells, ice & stone, placement preview look (P2.5)
+- ✅ S11 — Board slab, rim, wells, ice & stone, placement preview look (P2.5)
 - [ ] S12 — UI kit (P2.6)
 - [ ] S13 — Phase 2 visual review & look lock (P2.7 (completion) P2.9) 🚦 GATE-S13
 - [ ] S14 — Game wiring, board & tray components, game screen layout (P3.1)
@@ -63,14 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S10: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
-- Shaders `caustic.frag`, `gem_sweep.frag`, `dispersion.frag` (registered in pubspec); renderers in `lib/game/vfx/`: `CausticOverlay` (one draw per board, `lowPower`), `GemRenderer` (octagon crystal, halo, sweep), `PrismPieceRenderer` (dispersion + rays + sparkles), `ShaderPool` (one instance per drawn object), `NoiseTexture` (shared baked noise, used by the sky too). All loaders warm up and are retryable; all four are in `SceneHarness.preloads` (D039).
-- **How to draw (S11/S14):** blocks via `SkinAtlas`, then `CausticOverlay.instance.paint(… blocks: union of outlines …)`, then `GemRenderer.instance.paint(rect of the 2×2 incl. gap, color, gemId: …)`, then Prism Pieces. `SceneBoard` in `lib/debug/scenes/vfx_scenes.dart` is a working reference.
-- Scenes `gem_formed`, `prism_piece_tray`, `caustic_closeup` (captured, reviewed: gems unmistakable; Prism Piece redesigned twice until it wins attention — static rays + motion) and `vfx_bench` (live). Motion strips in `docs/screenshots/P2/strips/` (gem sweep cycle, Prism rotation, caustic loop). Capture tool: `--strips`.
-- Scores: Distinctiveness 4, Hand-made 4, Depth & light 4, Color harmony 5, Readability 5, Polish 4, Spec fidelity 4; motion 4.
-- Bugs found and fixed: `Gradient.sweep` without stops broke the Prism warm-up and the cached failed future hung the test run (loaders now reset on failure); a blurred sweep-gradient aura drew stray horizontal lines (replaced by plain-gradient rays).
-- Cost (web profile, UHD 620, 8 gems + 64 cells): build 5.4 ms, raster 3.4 ms avg, 0/600 janky (D039).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 302 passed, 1 skipped (§7, S45).
+S11: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
+- `lib/game/board/`: `BoardLayout` (§6.2 sizing, `cellRect`, `gemRect`, `cellAt` hit-testing), `BoardRenderer` (paints a core `BoardState`: baked base + rim with `rimIntensity` for §4.4 + ice/stone + blocks + caustic + gems + ice fog + preview), `SpecialCellAtlas` (ice, stone, cracked stone), `BoardPreview.forMove` (from `GameEngine.preview`), `BoardView` widget (SceneClock-aware). D040.
+- **For S14/S15:** the Flame `BoardComponent` should wrap `BoardRenderer` (same paint call); S15's drag preview passes `BoardPreview.forMove(state, slot, row, col)`; `BoardLayout.cellAt` does the hit test.
+- Scenes `board_empty`, `board_midgame` (all colors, 2 gems, 3 ice, 2 stone, 1 cracked), `drag_preview_static` (amber domino → purity-7 row + Gem hint, asserted by a test). Captured at both sizes, reviewed over 1 iteration (wells softened, stone lifted, ice cooled); every criterion ≥ 4.
+- Tests: 10 new (layout, preview purity/gem hint, mid-game board contents, special-cell atlas, 3 scene renders).
+- End ritual: `flutter analyze` 0 issues; `flutter test` 312 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -98,7 +96,7 @@ S10: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P2.2 `sky.frag` Living Sky background with motes and parallax (§3.7), plus the reduce-motion variant.
 - [x] P2.3 `BlockSkin` interface and the `candyGlass` skin (all 7 layers from §3.4), with `SkinAtlas` baking.
 - [x] P2.4 `caustic.frag` shimmer, `gem_sweep.frag` for the Gem crystal (§3.5), and `dispersion.frag` for …
-- [ ] P2.5 Board slab, rim light, outer glow and empty wells (§3.6). Render ice, stone and cracked stone …
+- [x] P2.5 Board slab, rim light, outer glow and empty wells (§3.6). Render ice, stone and cracked stone …
 - [ ] P2.6 UI kit (§6.1): GlassButton, GlassPanel, ChromaIcon set, CoinCounter, Toggle, Slider.
 - [ ] P2.7 `SceneHarness` with the scenes `board_empty`, `board_midgame` (all 5 colors, 2 gems, ice and …
 - [x] P2.8 `capture.mjs` (§9.2), including a deuteranopia simulation pass and the contact sheet.
@@ -178,3 +176,4 @@ S10: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-14 | S08 — P2.2 | Steps 1–5, 7, 8 ✅; step 6 ⚠️ (Distinctiveness 3 after 3 iterations, visual_debt.md). Living Sky shader + drawAtlas motes + tilt + reduce-motion, widget and Flame component sharing one renderer, sky scenes captured and reviewed. Measured cost, then baked the nebula noise, moved the flicker to Dart and added a shader warm-up: web 1.5 ms raster, 0 janky frames. Auto decisions D036–D037. USER_ACTIONS: UA-001 (optional real-device benchmark). Next: S09. |
 | 2026-11-14 | S09 — P2.3 | Steps 1–5, 7 ✅; step 6 ⚠️ (Distinctiveness 3; tide/orchid under deuteranopia need glyphs — visual_debt.md). BlockSkin interface, Candied Glass with 4 seeded hand-blown variants and §3.4 layers plus glass cues (D038), glyph paths, SkinAtlas with under/body batching and an LRU cache, two scenes captured and reviewed. Auto decision D038. No new USER_ACTIONS items. Next: S10. |
 | 2026-11-14 | S10 — P2.4 | Steps 1–7 ✅. Caustic shimmer (one draw per board), Gem crystal with halo and sweep shader, Prism Piece dispersion with rays and sparkles (redesigned twice to win attention), shared noise texture, shader pool, retryable warmed-up loaders; 3 scenes + motion strips reviewed; 8 gems + 64 cells cost 3.4 ms raster on web, 0 janky. Auto decision D039. No new USER_ACTIONS items. Next: S11. |
+| 2026-11-14 | S11 — P2.5 | Steps 1–8 ✅. Board layout, renderer from BoardState (baked slab/halo/scratches/wash/wells + live rim, ice/stone atlas, blocks, caustic, gems, fog), engine-driven placement preview, BoardView; 3 scenes captured and reviewed, all scores ≥ 4. Auto decision D040. No new USER_ACTIONS items. Next: S12. |

@@ -109,6 +109,9 @@ void main() {
     'gem_formed',
     'prism_piece_tray',
     'caustic_closeup',
+    'board_empty',
+    'board_midgame',
+    'drag_preview_static',
   ]) {
     testWidgets('$id renders with every live shader loaded', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);

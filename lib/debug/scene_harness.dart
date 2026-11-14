@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import '../ui/kit/sky_background.dart';
 import 'scene_ready.dart';
+import 'scenes/board_scenes.dart';
 import 'scenes/skin_scenes.dart';
 import 'scenes/sky_bench.dart';
 import 'scenes/tokens_swatch.dart';
@@ -107,6 +108,9 @@ abstract final class SceneHarness {
     'prism_piece_tray': (context, s) => const PrismPieceTrayScene(),
     'caustic_closeup': (context, s) => const CausticCloseupScene(),
     'vfx_bench': (context, s) => const VfxBenchScene(),
+    'board_empty': (context, s) => const BoardEmptyScene(),
+    'board_midgame': (context, s) => const BoardMidgameScene(),
+    'drag_preview_static': (context, s) => const DragPreviewStaticScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
