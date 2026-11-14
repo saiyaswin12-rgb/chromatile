@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 import '../core/model/chroma_color.dart';
+import '../game/vfx/caustic_overlay.dart';
+import '../game/vfx/gem_renderer.dart';
+import '../game/vfx/prism_piece_renderer.dart';
 import '../game/vfx/sky/sky_renderer.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
@@ -9,6 +12,7 @@ import 'scene_ready.dart';
 import 'scenes/skin_scenes.dart';
 import 'scenes/sky_bench.dart';
 import 'scenes/tokens_swatch.dart';
+import 'scenes/vfx_scenes.dart';
 
 /// Which scene to show and at what frozen time (BUILD_PLAN §9.1).
 @immutable
@@ -99,14 +103,23 @@ abstract final class SceneHarness {
     'sky_bench': (context, s) => const SkyBenchScene(),
     'skin_candyGlass': (context, s) => const SkinCandyGlassScene(),
     'blocks_on_sky': (context, s) => const BlocksOnSkyScene(),
+    'gem_formed': (context, s) => const GemFormedScene(),
+    'prism_piece_tray': (context, s) => const PrismPieceTrayScene(),
+    'caustic_closeup': (context, s) => const CausticCloseupScene(),
+    'vfx_bench': (context, s) => const VfxBenchScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
-  static const Set<String> liveScenes = {'sky_bench'};
+  static const Set<String> liveScenes = {'sky_bench', 'vfx_bench'};
 
   /// Async assets every scene needs before it can render its final frame
   /// (shaders, atlases). The host waits for all of them.
-  static final List<Future<Object?> Function()> preloads = [SkyRenderer.load];
+  static final List<Future<Object?> Function()> preloads = [
+    SkyRenderer.load,
+    CausticOverlay.load,
+    GemRenderer.load,
+    PrismPieceRenderer.load,
+  ];
 }
 
 /// Shows the scene [request] asks for, frozen at its time, and signals the

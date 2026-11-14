@@ -105,6 +105,20 @@ void main() {
     });
   }
 
+  for (final id in const [
+    'gem_formed',
+    'prism_piece_tray',
+    'caustic_closeup',
+  ]) {
+    testWidgets('$id renders with every live shader loaded', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await pumpScene(tester, id);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final id in const ['skin_candyGlass', 'blocks_on_sky']) {
     testWidgets('$id bakes its atlases and renders without overflow', (
       tester,

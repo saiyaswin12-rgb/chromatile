@@ -87,6 +87,9 @@ flutter:
   # Fragment shaders, precompiled at build time (BUILD_PLAN §3.7, §4.9).
   shaders:
     - shaders/sky.frag
+    - shaders/caustic.frag
+    - shaders/gem_sweep.frag
+    - shaders/dispersion.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

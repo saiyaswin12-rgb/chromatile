@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
 import '../../../theme/motion.dart';
+import '../noise_texture.dart';
 import '../../../theme/tokens.dart';
 
 /// Gameplay inputs to the sky (BUILD_PLAN §3.7): the Prism Clear tint, the
@@ -84,16 +84,20 @@ final class SkyRenderer {
 
   /// Loads the shader, bakes the nebula noise texture and the mote sprite
   /// once; later calls return the same renderer.
-  static Future<SkyRenderer> load() => _loading ??= () async {
-    final program = await ui.FragmentProgram.fromAsset('shaders/sky.frag');
-    final noise = await _bakeNoise();
-    final renderer = SkyRenderer._(
-      program.fragmentShader(),
-      _bakeSprite(),
-      noise,
-    ).._warmUp();
-    return _instance = renderer;
-  }();
+  static Future<SkyRenderer> load() => _loading ??=
+      () async {
+        final program = await ui.FragmentProgram.fromAsset('shaders/sky.frag');
+        final noise = await NoiseTexture.load();
+        final renderer = SkyRenderer._(
+          program.fragmentShader(),
+          _bakeSprite(),
+          noise,
+        ).._warmUp();
+        return _instance = renderer;
+      }().onError<Object>((e, st) {
+        _loading = null; // a failed load can be retried
+        Error.throwWithStackTrace(e, st);
+      });
 
   /// Draws the sky once off-screen so the GPU pipeline is compiled during
   /// loading, not on the first visible frame (measured: a one-off 0.9 s
@@ -111,65 +115,6 @@ final class SkyRenderer {
   /// Benchmark only: draw a plain gradient instead of the shader, so the
   /// shader's own cost can be measured (sky_bench's baseline phase).
   bool debugPlainGradient = false;
-
-  /// Side of the baked noise texture, texels.
-  static const int noiseSize = 256;
-
-  /// Noise units per texture tile (the base octave repeats this often).
-  static const int noisePeriod = 8;
-
-  /// 5-octave value-noise fbm (amplitudes ½, ¼, …) that tiles every
-  /// [noisePeriod] units, baked into the red channel of a
-  /// [noiseSize]² texture: the shader reads it instead of computing noise
-  /// per pixel (D037). Deterministic: the same texture every run.
-  static Future<ui.Image> _bakeNoise() {
-    const n = noiseSize;
-    final bytes = Uint8List(n * n * 4);
-    double lattice(int x, int y, int period) {
-      final xi = x % period;
-      final yi = y % period;
-      final h = math.sin(xi * 127.1 + yi * 311.7 + period * 74.7) * 43758.5453;
-      return h - h.floorToDouble();
-    }
-
-    double smooth(double f) => f * f * (3 - 2 * f);
-    for (var y = 0; y < n; y++) {
-      for (var x = 0; x < n; x++) {
-        var v = 0.0;
-        var amp = 0.5;
-        for (var o = 0; o < 5; o++) {
-          final period = noisePeriod << o;
-          final px = x / n * period;
-          final py = y / n * period;
-          final ix = px.floor();
-          final iy = py.floor();
-          final ux = smooth(px - ix);
-          final uy = smooth(py - iy);
-          final a = lattice(ix, iy, period);
-          final b = lattice(ix + 1, iy, period);
-          final c = lattice(ix, iy + 1, period);
-          final d = lattice(ix + 1, iy + 1, period);
-          final top = a + (b - a) * ux;
-          final bottom = c + (d - c) * ux;
-          v += amp * (top + (bottom - top) * uy);
-          amp *= 0.5;
-        }
-        final i = (y * n + x) * 4;
-        // Same 0–0.969 range the shader thresholds were tuned against.
-        bytes[i] = (v * 255).round().clamp(0, 255);
-        bytes[i + 3] = 255;
-      }
-    }
-    final done = Completer<ui.Image>();
-    ui.decodeImageFromPixels(
-      bytes,
-      n,
-      n,
-      ui.PixelFormat.rgba8888,
-      done.complete,
-    );
-    return done.future;
-  }
 
   /// The lamp flicker factor at [t] seconds: 1 ± `Tokens.lampFlicker`,
   /// smooth value noise on a `Motion.lampFlickerCycle` period. Computed once
@@ -276,8 +221,8 @@ final class SkyRenderer {
     f(Motion.nebulaDriftB);
     f(p.parallax.dx);
     f(p.parallax.dy);
-    f(noiseSize.toDouble());
-    f(noisePeriod.toDouble());
+    f(NoiseTexture.size.toDouble());
+    f(NoiseTexture.period.toDouble());
   }
 
   /// A stable pseudo-random value in [0, 1) for mote [i], channel [k].

@@ -1,6 +1,7 @@
 // Scene capture pipeline (BUILD_PLAN §9.2, S07).
 //
 //   cd tool; npm run capture -- [--phase P2] [--scenes a,b_t120] [--build] [--port 8765]
+//        [--strips scene:startMs:stepMs:count,…]   motion strips (§9.4)
 //
 // 1. Uses the web release build in build/web (or runs
 //    `flutter build web --release --no-web-resources-cdn` with --build or
@@ -161,6 +162,37 @@ async function contactSheet() {
   return files.length;
 }
 
+// Motion strip (§9.4): `count` frames of `scene` at t = start, start+step, …
+// captured at 360×800 (DPR 1), laid out 6 per row at half size, saved to
+// docs/screenshots/<phase>/strips/<scene>_strip.png.
+async function strip(spec) {
+  const [scene, start, step, count] = spec.split(':');
+  const n = Number(count);
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    const t = Number(start) + i * Number(step);
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.goto(`${base}?scene=${encodeURIComponent(scene)}&t=${t}`);
+    const h = await page.waitForFunction(() => window.chromatileSceneReady, null, { timeout: 90_000 });
+    if (!String(await h.jsonValue()).startsWith('ok:')) throw new Error(`${scene} strip frame ${i}`);
+    await page.waitForTimeout(250);
+    frames.push({ t, b64: (await page.screenshot()).toString('base64') });
+    await ctx.close();
+  }
+  const cols = 6, w = 180, hgt = 400, label = 18;
+  const ctx = await browser.newContext({ viewport: { width: cols * w, height: Math.ceil(n / cols) * (hgt + label) } });
+  const page = await ctx.newPage();
+  await page.setContent(`<html><body style="margin:0;background:#1d1d24;font:11px Segoe UI,Arial;color:#ddd">
+    <div style="display:grid;grid-template-columns:repeat(${cols},${w}px)">${frames.map((f) =>
+      `<figure style="margin:0"><img style="width:${w}px;height:${hgt}px;display:block" src="data:image/png;base64,${f.b64}">
+       <figcaption style="height:${label}px;text-align:center">t = ${f.t} ms</figcaption></figure>`).join('')}</div></body></html>`);
+  const dir = join(outDir, 'strips');
+  mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: join(dir, `${scene}_strip.png`), fullPage: true });
+  await ctx.close();
+}
+
 let failed = 0;
 for (const scene of scenes) {
   try {
@@ -172,6 +204,15 @@ for (const scene of scenes) {
   } catch (e) {
     failed++;
     console.error(`✗ ${scene}: ${e.message}`);
+  }
+}
+for (const spec of (opt('strips', '') || '').split(',').filter(Boolean)) {
+  try {
+    await strip(spec);
+    console.log(`✓ strip ${spec}`);
+  } catch (e) {
+    failed++;
+    console.error(`✗ strip ${spec}: ${e.message}`);
   }
 }
 const n = await contactSheet();
