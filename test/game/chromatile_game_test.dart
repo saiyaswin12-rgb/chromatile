@@ -3,7 +3,6 @@ import 'package:chromatile/core/engine/game_engine.dart';
 import 'package:chromatile/core/engine/game_state.dart';
 import 'package:chromatile/core/engine/resolution_result.dart';
 import 'package:chromatile/core/model/board_state.dart';
-import 'package:chromatile/core/model/tray.dart';
 import 'package:chromatile/game/chromatile_game.dart';
 import 'package:chromatile/game/game_layout.dart';
 import 'package:chromatile/game/tray/workbench.dart';
@@ -55,45 +54,22 @@ void main() {
       expect(states, isEmpty);
     });
 
-    test('debug tap mode: pick a slot, then tap a cell', () {
-      final game = ChromatileGame(seed: 11);
-      final move = BotPlayer.greedy().chooseMove(game.state)!;
-      expect(game.debugTapCell(move.row, move.col), isNull); // nothing picked
-      game.debugTapSlot(move.slot);
-      expect(game.selectedSlot, move.slot);
-      game.debugTapSlot(move.slot);
-      expect(game.selectedSlot, isNull, reason: 'a second tap unpicks');
-      game.debugTapSlot(move.slot);
-      final result = game.debugTapCell(move.row, move.col)!;
-      expect(result.accepted, isTrue);
-      expect(game.selectedSlot, isNull);
-      expect(game.state.tray[move.slot], isNull);
-    });
-
-    test('debug taps play a whole run, and a tap after game over restarts', () {
+    test('restart starts a new run and keeps the best', () {
       final game = ChromatileGame(seed: 3);
       final bot = BotPlayer.heuristic();
       var moves = 0;
       while (!game.state.isOver && moves < 400) {
         final m = bot.chooseMove(game.state)!;
-        game.debugTapSlot(m.slot);
-        expect(game.debugTapCell(m.row, m.col)!.accepted, isTrue);
+        expect(game.place(m.slot, m.row, m.col).accepted, isTrue);
         moves++;
       }
       expect(game.state.isOver, isTrue);
       final best = game.state.best;
-      game.debugTapSlot(TraySlot.left);
+      game.restart();
       expect(game.state.isOver, isFalse);
       expect(game.state.score, 0);
       expect(game.state.best, best);
       expect(game.state.board, BoardState.empty());
-    });
-
-    test('debug taps do nothing when the mode is off', () {
-      final game = ChromatileGame(seed: 3, debugTapToPlace: false);
-      game.debugTapSlot(TraySlot.left);
-      expect(game.selectedSlot, isNull);
-      expect(game.debugTapCell(0, 0), isNull);
     });
   });
 

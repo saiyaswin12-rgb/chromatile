@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/config/game_config.dart';
 import '../../core/gen/rng.dart';
 import '../../core/model/piece.dart';
+import '../../core/model/piece_shape.dart';
 import '../../debug/scene_harness.dart';
 import '../../theme/skins/block_skin.dart';
 import '../../theme/skins/candy_glass.dart';
@@ -48,9 +49,31 @@ final class WorkbenchRenderer {
     );
   }
 
+  /// The gap between a tray piece's cells: the board gap at the tray scale,
+  /// so a tray piece is the board piece scaled by `Tokens.trayPieceScale`.
+  static const double trayGap = Tokens.cellGap * Tokens.trayPieceScale;
+
+  /// The top-left of a [shape] resting in [slot], centered in the slot,
+  /// with cells [cell] dp wide.
+  static Offset pieceOrigin(
+    int slot,
+    PieceShape shape,
+    Size size,
+    double cell, {
+    double bottomInset = 0,
+  }) {
+    final w = shape.width * cell + (shape.width - 1) * trayGap;
+    final h = shape.height * cell + (shape.height - 1) * trayGap;
+    final area = slotRect(slot, size, bottomInset: bottomInset);
+    return Offset(
+      area.left + (area.width - w) / 2,
+      area.top + (area.height - h) / 2,
+    );
+  }
+
   /// Paints the bench at the canvas origin and [pieces] on it, each piece
   /// cell [cell] dp wide (the board cell × `Tokens.trayPieceScale`).
-  /// [selected] lifts that slot's piece slightly (S14 debug tap mode).
+  /// [hidden] leaves that slot's piece out (it is being dragged).
   /// [bottomInset] keeps the pieces above the navigation bar.
   void paint(
     Canvas canvas,
@@ -59,11 +82,11 @@ final class WorkbenchRenderer {
     required double cell,
     required double dpr,
     required Duration time,
-    int? selected,
+    int? hidden,
     double bottomInset = 0,
   }) {
     _paintPlank(canvas, size);
-    _paintPieces(canvas, size, pieces, cell, dpr, time, selected, bottomInset);
+    _paintPieces(canvas, size, pieces, cell, dpr, time, hidden, bottomInset);
   }
 
   void dispose() {
@@ -158,22 +181,21 @@ final class WorkbenchRenderer {
     double cell,
     double dpr,
     Duration time,
-    int? selected,
+    int? hidden,
     double bottomInset,
   ) {
     final cells = <AtlasCell>[];
     final prisms = <(Rect, int)>[];
-    final gap = Tokens.cellGap * Tokens.trayPieceScale;
+    const gap = trayGap;
     for (final (slot, piece) in pieces.indexed) {
-      if (piece == null) continue;
+      if (piece == null || slot == hidden) continue;
       final shape = piece.shape;
-      final w = shape.width * cell + (shape.width - 1) * gap;
-      final h = shape.height * cell + (shape.height - 1) * gap;
-      final area = slotRect(slot, size, bottomInset: bottomInset);
-      final lift = slot == selected ? cell * 0.35 : 0.0;
-      final origin = Offset(
-        area.left + (area.width - w) / 2,
-        area.top + (area.height - h) / 2 - lift,
+      final origin = pieceOrigin(
+        slot,
+        shape,
+        size,
+        cell,
+        bottomInset: bottomInset,
       );
       for (final o in shape.cells) {
         final rect = Rect.fromLTWH(

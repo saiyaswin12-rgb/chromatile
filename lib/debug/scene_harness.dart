@@ -119,6 +119,8 @@ abstract final class SceneHarness {
     'game_screen_layout': (context, s) => const GameScreenLayoutScene(),
     'game_screen_left_handed': (context, s) =>
         const GameScreenLayoutScene(leftHanded: true),
+    'drag_preview': (context, s) =>
+        GameScreenLayoutScene(script: (game) => dragScript(game, s.t)),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).

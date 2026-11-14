@@ -11,9 +11,10 @@ import 'workbench.dart';
 /// The tray in the Flame game (BUILD_PLAN §6.2, P3.1): the 3 slots of
 /// `game.state.tray`, pieces at 0.62 scale, resting on the workbench ledge
 /// ([WorkbenchRenderer]: `benchWood` plank, grain, brass strip, lamp light
-/// from the left). In S14's debug tap mode a tap picks a slot.
+/// from the left). A pointer down on a slot picks its piece up; the drag
+/// itself is `game.drag` (S15).
 class TrayComponent extends PositionComponent
-    with HasGameReference<ChromatileGame>, TapCallbacks, GameLayoutListener {
+    with HasGameReference<ChromatileGame>, DragCallbacks, GameLayoutListener {
   TrayComponent();
 
   final WorkbenchRenderer _renderer = WorkbenchRenderer();
@@ -49,15 +50,42 @@ class TrayComponent extends PositionComponent
       cell: l.trayCell,
       dpr: game.dpr,
       time: SceneClock.now(_elapsed),
-      selected: game.selectedSlot?.index,
+      hidden: game.drag.hiddenSlot?.index,
       bottomInset: l.trayInset,
     );
   }
 
   @override
-  void onTapDown(TapDownEvent event) {
+  void onDragStart(DragStartEvent event) {
+    super.onDragStart(event);
     final slot = WorkbenchRenderer.slotAt(event.localPosition.x, size.x);
-    game.debugTapSlot(TraySlot.values[slot]);
+    game.drag.start(
+      event.pointerId,
+      TraySlot.values[slot],
+      event.canvasPosition.toOffset(),
+    );
+  }
+
+  @override
+  void onDragUpdate(DragUpdateEvent event) {
+    // Flame 1.38 builds the update from Flutter's `globalPosition`, which
+    // is already the new pointer position, and then adds `delta` again for
+    // its "end" position: the "start" position is the true pointer (D045).
+    game.drag.move(event.pointerId, event.canvasStartPosition.toOffset());
+  }
+
+  @override
+  void onDragEnd(DragEndEvent event) {
+    super.onDragEnd(event);
+    game.drag.end(event.pointerId);
+  }
+
+  @override
+  void onDragCancel(DragCancelEvent event) {
+    // Cancel first: super turns the cancel into an end, which is then a
+    // no-op instead of a drop.
+    game.drag.cancelPointer(event.pointerId);
+    super.onDragCancel(event);
   }
 
   @override

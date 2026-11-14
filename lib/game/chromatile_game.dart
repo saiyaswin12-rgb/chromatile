@@ -5,11 +5,14 @@ import 'package:flame/game.dart';
 import '../core/engine/game_engine.dart';
 import '../core/engine/game_state.dart';
 import '../core/engine/resolution_result.dart';
+import '../core/model/board_state.dart';
 import '../core/model/tray.dart';
 import '../debug/scene_harness.dart';
 import '../theme/skins/candy_glass.dart';
 import '../theme/skins/skin_atlas.dart';
 import 'board/board_component.dart';
+import 'drag_controller.dart';
+import 'drag_layer.dart';
 import 'game_layout.dart';
 import 'tray/tray_component.dart';
 import 'vfx/sky/sky_component.dart';
@@ -28,7 +31,6 @@ class ChromatileGame extends FlameGame {
     GameEngine? engine,
     int best = 0,
     GameState? initial,
-    this.debugTapToPlace = true,
   }) : engine = engine ?? GameEngine(),
        _seed = seed {
     _state = initial ?? this.engine.newGame(seed: seed, best: best);
@@ -36,15 +38,13 @@ class ChromatileGame extends FlameGame {
 
   final GameEngine engine;
 
-  /// S14's temporary debug input: tap a tray slot, then a board cell (the
-  /// piece's top-left), to place. Replaced by drag and drop in S15.
-  final bool debugTapToPlace;
+  /// Drag and drop of tray pieces (S15).
+  late final DragController drag = DragController(this);
 
   int _seed;
   late GameState _state;
   GameScreenLayout? _layout;
   double _dpr = 1;
-  TraySlot? _selected;
 
   /// Colorblind glyphs on the board blocks (Settings, set by the screen).
   bool glyphs = false;
@@ -68,9 +68,6 @@ class ChromatileGame extends FlameGame {
   /// Device pixel ratio, for atlas sizes.
   double get dpr => _dpr;
 
-  /// The tray slot picked in debug tap mode.
-  TraySlot? get selectedSlot => _selected;
-
   /// Completes when the sky, board and tray are loaded and laid out (the
   /// scene harness waits on it).
   Future<void> get whenReady => _ready.future;
@@ -81,6 +78,7 @@ class ChromatileGame extends FlameGame {
     await add(SkyComponent());
     await add(BoardComponent());
     await add(TrayComponent());
+    await add(DragLayer());
     _prebake();
     if (_layout != null && !_ready.isCompleted) _ready.complete();
   }
@@ -117,7 +115,6 @@ class ChromatileGame extends FlameGame {
     _results.add(result);
     if (result.accepted) {
       _state = next;
-      _selected = null;
       _states.add(next);
     }
     return result;
@@ -125,31 +122,22 @@ class ChromatileGame extends FlameGame {
 
   /// Starts a new Classic run, keeping the best score.
   void restart({int? seed}) {
+    drag.cancel(instant: true);
     _seed = seed ?? _seed + 1;
     _state = engine.newGame(seed: _seed, best: _state.best);
     engine.clearUndo();
-    _selected = null;
     _states.add(_state);
   }
 
-  /// Debug tap mode: a tap on tray [slot] picks it (again: unpicks it).
-  void debugTapSlot(TraySlot slot) {
-    if (!debugTapToPlace) return;
-    if (_state.isOver) return restart();
-    _selected = _selected == slot || _state.tray[slot] == null ? null : slot;
-  }
+  /// The board to draw: the board before the last move while its piece is
+  /// still landing, otherwise the state's.
+  BoardState get displayBoard => drag.boardOverride ?? _state.board;
 
-  /// Debug tap mode: a tap on cell ([row], [col]) places the picked piece
-  /// with its top-left there.
-  ResolutionResult? debugTapCell(int row, int col) {
-    if (!debugTapToPlace) return null;
-    if (_state.isOver) {
-      restart();
-      return null;
-    }
-    final slot = _selected;
-    if (slot == null) return null;
-    return place(slot, row, col);
+  @override
+  void update(double dt) {
+    // A frozen scene is a still: its script advances the drag itself.
+    if (!SceneClock.isFrozen) drag.update(dt);
+    super.update(dt);
   }
 
   @override

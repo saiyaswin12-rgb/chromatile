@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S14 — Game wiring, board & tray components, game screen layout   **Phase:** P3   **Status:** done
-**Next action:** S15 (Drag & drop): start ritual, then `DragController`; remove the debug tap mode.
+**Current session:** S15 — Drag & drop   **Phase:** P3   **Status:** done
+**Next action:** S16 (EventPlayer, placement squash, line clear VFX, particles): start ritual first.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none (GATE-S13 passed 2026-11-14, D043)
@@ -21,7 +21,7 @@
 - ✅ S12 — UI kit (P2.6)
 - ✅ S13 — Phase 2 visual review & look lock (P2.7 (completion) P2.9) 🚦 GATE-S13
 - ✅ S14 — Game wiring, board & tray components, game screen layout (P3.1)
-- [ ] S15 — Drag & drop (P3.2)
+- ✅ S15 — Drag & drop (P3.2)
 - [ ] S16 — EventPlayer, placement squash, line clear VFX, particles (P3.3 P3.6)
 - [ ] S17 — HUD, score feedback, danger state, game over, basic results (P3.4 P3.5)
 - [ ] S18 — Phase 3 review, profiling, automated play-test (P3.7 P3.8) 🚦 GATE-S18
@@ -63,12 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S14: GATE-S13 processed first (user approval, look locked: D043; FEEDBACK #1). Step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
-- `lib/game/chromatile_game.dart` (`ChromatileGame`: state, `place`, `restart`, `results`/`states` streams, `whenReady`, debug tap mode), `lib/game/game_layout.dart` (`GameScreenLayout`), `lib/game/board/board_component.dart`, `lib/game/tray/tray_component.dart` (+ `WorkbenchRenderer` in `workbench.dart`), `lib/ui/screens/game_screen.dart`, `lib/ui/hud/game_hud.dart`, `lib/ui/hud/power_up_row.dart` (hidden until S40), `lib/ui/state/settings.dart` + `game_session.dart` (Riverpod). The app without a scene now opens the game directly. D044.
-- Scenes `game_screen_layout` and `game_screen_left_handed` (bot mid-game after 18 moves from the harness seed) captured into `docs/screenshots/P3/` and reviewed: §9.3 Distinct. 4 · Hand-made 4 · Depth 4 · Harmony 5 · Readability 4 · Polish 4 · Spec 5 (HUD 12%, board 324 dp centered, tray 24%, pieces 0.62). New debt: ember tray pieces vs the wood under deuteranopia (visual_debt.md, re-check S18).
-- Fixed on the way: the HUD score overflowed a short HUD band (now scales down); sensor plugin errors escaped `SkyTilt` (guarded zone); scoped provider overrides need declared `dependencies` (the first capture showed an empty board).
-- **For S15:** `ChromatileGame.place` is the single entry for moves; `BoardPreview.forMove(state, slot, row, col)` gives the snap preview; `GameScreenLayout` has the board and tray rects in screen coordinates; `WorkbenchRenderer.slotRect` gives each slot's area; delete `debugTapSlot`/`debugTapCell`, the `selected` lift and the debug tests. Tests that mount the game call `fakeSensors(tester)` (`test/ui/fake_sensors.dart`).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 340 passed, 1 skipped (§7, S45).
+S15: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
+- `lib/game/drag_controller.dart` (`DragController`, `DraggedPiece`, `DragPhase`; `touchForAnchor`), `lib/game/drag_layer.dart` (`DragLayer`), `TrayComponent` with `DragCallbacks`, `BoardComponent` drawing `game.displayBoard` + the preview with `previewOpacity`, `GameScreen` cancels a drag on app pause. Debug tap mode removed. D045.
+- Found and fixed: Flame 1.38 `DragUpdateEvent` "end" position overshoots by one frame's motion; the tray uses `canvasStartPosition` (a widget test drags with a real pointer and checks the exact landing cell).
+- Scene `drag_preview` (scripted drag of the greedy move; t = 0 → settled 600 ms) + motion strip `docs/screenshots/P3/strips/drag_preview_strip.png` (10–450 ms) reviewed: pickup, spring travel, ghost fade-in and the tide line preview all read. §9.3: Distinct. 4 · Hand-made 4 · Depth 4 · Harmony 5 · Readability 5 · Polish 4 · Spec 4.
+- **For S16:** hooks `game.drag.onPickup` (light haptic), `onPlaced(result)` (light haptic; the result feeds the `EventPlayer`), `onInvalidDrop`; the landing ends at `Motion.drop` (120 ms), when the squash should start; `displayBoard` shows the pre-move board while landing (the EventPlayer can take this over); tray deal pop-in is not done yet (new pieces appear at once).
+- End ritual: `flutter analyze` 0 issues; `flutter test` 352 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -103,7 +103,7 @@ S14: GATE-S13 processed first (user approval, look locked: D043; FEEDBACK #1). S
 - [x] P2.9 Run the §9.3 self-review and iterate until every score is ≥ 4.
 ### Phase 3 — Playable Classic (with real visuals)
 - [x] P3.1 `ChromatileGame` (Flame) wiring the engine to `BoardComponent` and `TrayComponent`.
-- [ ] P3.2 `DragController`: finger offset, spring follow, snap preview with ghost cells, preview of the …
+- [x] P3.2 `DragController`: finger offset, spring follow, snap preview with ghost cells, preview of the …
 - [ ] P3.3 `EventPlayer`: plays `ResolutionResult` events on a timeline, plus place squash and line clear …
 - [ ] P3.4 HUD: score count-up with fixed-width digits, best score, floating score text, best-score chase …
 - [ ] P3.5 Danger state (§4.5) and the game over sequence plus a basic results screen (§4.6).
@@ -180,3 +180,4 @@ S14: GATE-S13 processed first (user approval, look locked: D043; FEEDBACK #1). S
 | 2026-11-14 | S12 — P2.6 | Steps 1–7 ✅. Glass UI kit (button, panel, 16 painted icons, coin counter, toggle, slider with gem knobs), no-Material scroll behavior and arch guard, ui_kit_gallery captured and reviewed against the Never list; full P2 set recaptured. Auto decision D041. No new USER_ACTIONS items. Next: S13. |
 | 2026-11-14 | S13 — P2.7 P2.9 | Steps 1–9 ✅. Competitor grid (19 original mocks): board alone read as dark-neon, so the screen was composed with the walnut workbench and gold score (look_midgame) → distinct; full score table, spec-fidelity list, Android check (2 layout bugs fixed), Phase 2 report, provisional reference set. Auto decision D042. USER_ACTIONS: GATE-S13 opened. Stopped at the gate. |
 | 2026-11-14 | S14 — P3.1 | GATE-S13 passed (user: "yes you can start"); look locked (D043). Steps 1–8 ✅. ChromatileGame with engine wiring and result/state streams, Board and Tray components on shared renderers, GameScreenLayout (§6.2 regions, safe area, left-handed), game screen with HUD overlay and hidden power-up row, Riverpod session/settings/best providers, debug tap-to-place, `game_screen_layout` scenes captured and reviewed. Auto decision D044. No new USER_ACTIONS items. Next: S15. |
+| 2026-11-14 | S15 — P3.2 | Steps 1–9 ✅. DragController (pickup, critically damped spring, finger offset, snap with hysteresis, engine preview with 60 ms ghost fade, drop + landing, arc return, multi-touch, off-screen, app pause, small screens), DragLayer, debug taps removed; Flame drag-update offset bug found by a real-gesture test and worked around; `drag_preview` scene + motion strip reviewed. Auto decision D045. No new USER_ACTIONS items. Next: S16. |

@@ -48,6 +48,7 @@ final class BoardRenderer {
     required double dpr,
     double rimIntensity = 0,
     BoardPreview? preview,
+    double previewOpacity = 1,
     bool glyphs = false,
   }) {
     _paintBase(canvas, dpr);
@@ -105,7 +106,19 @@ final class BoardRenderer {
     for (final (rect, seed) in ice) {
       SpecialCellAtlas.paintIceFog(canvas, rect, time, seed);
     }
-    if (preview != null) _paintPreview(canvas, preview, time);
+    if (preview != null && previewOpacity > 0) {
+      // The ghost lerps in (§4.1 snap preview): fade the whole preview.
+      final fade = previewOpacity < 1;
+      if (fade) {
+        canvas.saveLayer(
+          layout.bounds.inflate(Tokens.cellGap),
+          Paint()
+            ..color = const Color(0xFFFFFFFF).withValues(alpha: previewOpacity),
+        );
+      }
+      _paintPreview(canvas, preview, time);
+      if (fade) canvas.restore();
+    }
   }
 
   // ── Baked base ────────────────────────────────────────────────────────

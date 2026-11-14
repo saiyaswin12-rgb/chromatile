@@ -14,13 +14,15 @@ import 'real_fonts.dart';
 
 /// Opens scene [id] like the app does: the preloads (shader, …) finish for
 /// real, then the host's two frames run.
-Future<void> pumpScene(WidgetTester tester, String id) async {
+Future<void> pumpScene(
+  WidgetTester tester,
+  String id, {
+  Duration t = Duration.zero,
+}) async {
   await tester.runAsync(
     () => Future.wait([for (final load in SceneHarness.preloads) load()]),
   );
-  await tester.pumpWidget(
-    ChromatileApp(scene: SceneRequest(id, Duration.zero)),
-  );
+  await tester.pumpWidget(ChromatileApp(scene: SceneRequest(id, t)));
   // The preload futures completed in the real zone, so the host's `then`
   // runs on the real microtask queue: give it one real turn.
   await tester.runAsync(() => Future<void>.delayed(Duration.zero));

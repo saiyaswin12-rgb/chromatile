@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/events.dart';
 
 import '../../debug/scene_harness.dart';
 import '../chromatile_game.dart';
@@ -9,10 +8,11 @@ import 'board_renderer.dart';
 
 /// The board in the Flame game (BUILD_PLAN §6.2, P3.1): draws
 /// `game.state.board` with the shared [BoardRenderer] (atlas blocks, gems
-/// as single crystals, ice, stone) and holds no game logic. In S14's debug
-/// tap mode a tap on a cell asks the game to place the picked piece there.
+/// as single crystals, ice, stone) and the drag's snap preview, and holds
+/// no game logic. While a dropped piece is landing it shows the board from
+/// before the move (`game.displayBoard`).
 class BoardComponent extends PositionComponent
-    with HasGameReference<ChromatileGame>, TapCallbacks, GameLayoutListener {
+    with HasGameReference<ChromatileGame>, GameLayoutListener {
   BoardComponent();
 
   BoardRenderer? _renderer;
@@ -45,17 +45,13 @@ class BoardComponent extends PositionComponent
   void render(Canvas canvas) {
     _renderer?.paint(
       canvas,
-      game.state.board,
+      game.displayBoard,
       time: SceneClock.now(_elapsed),
       dpr: game.dpr,
+      preview: game.drag.preview,
+      previewOpacity: game.drag.previewOpacity,
       glyphs: game.glyphs,
     );
-  }
-
-  @override
-  void onTapDown(TapDownEvent event) {
-    final cell = _renderer?.layout.cellAt(event.localPosition.toOffset());
-    if (cell != null) game.debugTapCell(cell.$1, cell.$2);
   }
 
   @override

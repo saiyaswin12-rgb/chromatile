@@ -13,14 +13,40 @@ import '../state/settings.dart';
 /// workbench tray) fills the screen; the HUD and the power-up row are
 /// Flutter overlays placed by [GameScreenLayout]. Safe-area aware: the HUD
 /// sits below the status bar and the tray pieces above the navigation bar.
-class GameScreen extends ConsumerWidget {
+class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({this.showPowerUps = false, super.key});
 
   /// Power-ups stay hidden until S40.
   final bool showPowerUps;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends ConsumerState<GameScreen> {
+  // The app pausing mid-drag (call, home button) puts the piece back.
+  late final AppLifecycleListener _lifecycle;
+
+  void _cancelDrag() => ref.read(chromatileGameProvider).drag.cancel();
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onInactive: _cancelDrag,
+      onHide: _cancelDrag,
+      onPause: _cancelDrag,
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final game = ref.watch(chromatileGameProvider);
     final state = ref.watch(gameSessionProvider);
     final best = ref.watch(bestScoreProvider);
@@ -49,7 +75,7 @@ class GameScreen extends ConsumerWidget {
           ),
           Positioned.fromRect(
             rect: layout.powerUps,
-            child: PowerUpRow(visible: showPowerUps),
+            child: PowerUpRow(visible: widget.showPowerUps),
           ),
         ],
       ),
