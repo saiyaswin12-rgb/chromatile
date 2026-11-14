@@ -6,6 +6,7 @@ import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import '../ui/kit/sky_background.dart';
 import 'scene_ready.dart';
+import 'scenes/skin_scenes.dart';
 import 'scenes/sky_bench.dart';
 import 'scenes/tokens_swatch.dart';
 
@@ -96,6 +97,8 @@ abstract final class SceneHarness {
     'sky_reduced': (context, s) =>
         const SkyBackground(params: SkyParams(reducedMotion: true)),
     'sky_bench': (context, s) => const SkyBenchScene(),
+    'skin_candyGlass': (context, s) => const SkinCandyGlassScene(),
+    'blocks_on_sky': (context, s) => const BlocksOnSkyScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).

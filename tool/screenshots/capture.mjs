@@ -88,6 +88,13 @@ async function shoot(scene, dpr, file) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // Echo the app's own timing logs (e.g. "SkinAtlas baked …") once, from
+  // the full-size capture.
+  if (dpr === 3) {
+    page.on('console', (m) => {
+      if (/^(SkinAtlas|[A-Z]+_BENCH)/.test(m.text())) console.log(`  [${scene}] ${m.text()}`);
+    });
+  }
   await page.goto(`${base}?scene=${encodeURIComponent(id)}&t=${t}`);
   const handle = await page.waitForFunction(() => window.chromatileSceneReady, null, { timeout: 90_000 });
   const status = await handle.jsonValue();

@@ -3,6 +3,7 @@ import 'package:chromatile/debug/scene_harness.dart';
 import 'package:chromatile/debug/scenes/tokens_swatch.dart';
 import 'package:chromatile/game/vfx/sky/sky_renderer.dart';
 import 'package:chromatile/game/vfx/sky/sky_tilt.dart';
+import 'package:chromatile/theme/skins/skin_atlas.dart';
 import 'package:chromatile/theme/typography.dart';
 import 'package:chromatile/ui/kit/sky_background.dart';
 import 'package:flutter/widgets.dart';
@@ -100,6 +101,24 @@ void main() {
         ),
       );
       expect(paint.painter, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final id in const ['skin_candyGlass', 'blocks_on_sky']) {
+    testWidgets('$id bakes its atlases and renders without overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      SkinAtlasCache.instance.clear();
+      await pumpScene(tester, id);
+      expect(SkinAtlasCache.instance.atlases, isNotEmpty);
+      expect(
+        SkinAtlasCache.instance.atlases.length,
+        id == 'skin_candyGlass' ? 6 : 1,
+      );
       expect(tester.takeException(), isNull);
     });
   }

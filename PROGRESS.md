@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S08 — Living Sky background   **Phase:** P2   **Status:** done (step 6 ⚠️ at the iteration cap)
-**Next action:** Run S09 (Candied Glass block skin & SkinAtlas, P2.3).
+**Current session:** S09 — Candied Glass block skin & SkinAtlas   **Phase:** P2   **Status:** done (step 6 ⚠️, logged as visual debt)
+**Next action:** Run S10 (Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion, P2.4).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -15,7 +15,7 @@
 - ✅ S06b — Rules simulation & rules gate (P1.10)
 - ✅ S07 — Design tokens, fonts, motion constants, scene harness & capture pipeline (P2.1 P2.7 (skeleton) P2.8)
 - ⚠️ S08 — Living Sky background (P2.2)
-- [ ] S09 — Candied Glass block skin & SkinAtlas (P2.3)
+- ⚠️ S09 — Candied Glass block skin & SkinAtlas (P2.3)
 - [ ] S10 — Live shaders: caustic shimmer, Gem crystal, Prism Piece dispersion (P2.4)
 - [ ] S11 — Board slab, rim, wells, ice & stone, placement preview look (P2.5)
 - [ ] S12 — UI kit (P2.6)
@@ -63,13 +63,13 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S08: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ⚠️ partial (Distinctiveness 3 after the 3-iteration cap; every other criterion ≥ 4; logged in `docs/reports/visual_debt.md`, re-judged in the S13 full composition) · step 7 ✅ · step 8 ✅
-- `shaders/sky.frag` + `lib/game/vfx/sky/` (`SkyRenderer` shared instance via `SkyRenderer.load()`, `SkyParams` tint/warmth/reducedMotion/parallax, `SkyTilt`, `SkyComponent` for Flame) + `lib/ui/kit/sky_background.dart` (`SkyBackground` widget). Motes: one `drawAtlas` of a baked sprite, 50 (25 reduced), 3 depths, lamplit alpha (D036). Nebula noise baked into a tiling texture; flicker per frame in Dart; warm-up draw at load (D037).
-- Scenes: `sky_default`, `sky_tint_orchid`, `sky_reduced` (captured + viewed, contact sheet clean), `sky_bench` (live, two phases: `SKY_BENCH` then `BASE_BENCH`). `SceneHarness.preloads` (the host waits for them) and `SceneHarness.liveScenes`. Android capture: `docs/screenshots/P2/android/sky_bench_emulator.png` (matches web).
-- **Frame cost (D037):** web profile, Intel UHD 620, 1080×2400: sky raster 1.5 ms avg / 2.9 ms max, 60 fps, 0/601 janky. Emulator: sky raster p90 28.7 ms vs a plain-gradient baseline 24.5 ms (emulator overhead dominates; the shader adds ~2–4 ms). Passes §0.7 rule 5. Optional real-device check: UA-001.
-- **For later sessions:** any new shader should get the same treatment: bake noise into textures, compute per-frame constants in Dart, warm it up in its loader, and register the loader in `SceneHarness.preloads`. Test helper `pumpScene` (`test/ui/scene_harness_test.dart`) shows how widget tests wait for real async preloads. Faint axis-aligned value-noise edges in the nebula are a note for S13, not debt.
-- The step 7 measurement needed memory: the first build was stopped by Claude Code at 678 MB free; Chrome and WhatsApp were closed with the user's go-ahead. Keep heavy jobs strictly sequential.
-- End ritual: `flutter analyze` 0 issues; `flutter test` 281 passed, 1 skipped (§7, S45).
+S09: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ⚠️ partial (Distinctiveness 3 after 2 iterations — fine detail can't move a thumbnail, re-judged in the S13 composition; deuteranopia: tide/orchid need the glyphs; both in `docs/reports/visual_debt.md`) · step 7 ✅. S08's ⚠️ retry done in `blocks_on_sky`: the sky stays at Distinctiveness 3 (logged).
+- `lib/theme/skins/`: `BlockSkin` (under/body split, `paintStaticLayers`, `paintLiveOverlay` hook for S10, `paintGhost`, `variantFor`), `BlockVariant` (seeded hand-blown params), `CandyGlass` (§3.4 layers + D038 additions), `ChromaGlyphs` (▲ ● ◆ ≈ ★ paths), `SkinAtlas` (+ `AtlasCell`, `SkinAtlasCache.instance`, LRU 8).
+- **How to draw blocks (S11/S14):** `SkinAtlasCache.instance.get(skin, (cellDp * dpr).round(), glyphs: …).draw(canvas, cells)`. It draws all under sprites first, then all bodies. **Pre-bake the board-size atlas while loading** (first bake ~1 s on the headless capture browser).
+- Scenes `skin_candyGlass` and `blocks_on_sky` (captured + viewed, full P2 set recaptured, contact sheet 6 scenes). The capture tool now echoes `SkinAtlas …` and `*_BENCH` console lines.
+- Tests: 12 new (variant hash, variant ranges, glyph boxes, atlas layout/draw/cache, the two scenes). Two real glyph bugs caught and fixed (▲ and ★ overstepped the 0.34·s box).
+- **GATE-S13 question to add:** tide vs orchid under deuteranopia (palette is the user's call).
+- End ritual: `flutter analyze` 0 issues; `flutter test` 293 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -95,7 +95,7 @@ S08: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 ### Phase 2 — Visual Foundation (the look gets locked here)
 - [x] P2.1 `tokens.dart`, `motion.dart`, `typography.dart` (bundle Unbounded and Outfit). Complete the …
 - [x] P2.2 `sky.frag` Living Sky background with motes and parallax (§3.7), plus the reduce-motion variant.
-- [ ] P2.3 `BlockSkin` interface and the `candyGlass` skin (all 7 layers from §3.4), with `SkinAtlas` baking.
+- [x] P2.3 `BlockSkin` interface and the `candyGlass` skin (all 7 layers from §3.4), with `SkinAtlas` baking.
 - [ ] P2.4 `caustic.frag` shimmer, `gem_sweep.frag` for the Gem crystal (§3.5), and `dispersion.frag` for …
 - [ ] P2.5 Board slab, rim light, outer glow and empty wells (§3.6). Render ice, stone and cracked stone …
 - [ ] P2.6 UI kit (§6.1): GlassButton, GlassPanel, ChromaIcon set, CoinCounter, Toggle, Slider.
@@ -175,3 +175,4 @@ S08: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-14 | S06b — P1.10 | Steps 1–9 ✅. Simulator + report tools; 10,000 games per bot; 7/8 targets met, color is strategy (+51.5%); tuned Gem Burst points, burst-cell points and the tier table (D030), determinism hashes re-recorded; Gem-count target missed with no lever able to fix it, gap recorded (D031). P1.md and P1_rules_sim.md written. Auto decisions D030–D032. No USER_ACTIONS items. Phase 1 done. Next: S07. |
 | 2026-11-14 | S07 — P2.1 P2.7 (skeleton) P2.8 | Steps 1–9 ✅. Tokens, Motion, Typography + FixedDigitText, Unbounded (variable) and Outfit fonts with licenses, conformance §3/§4 groups (16 tests), scene harness with SceneClock and the web ready flag, `tokens_swatch` scene, Playwright capture pipeline (two sizes, deuteranopia pass, contact sheet), captures viewed. Auto decisions D033–D035. No USER_ACTIONS items. Next: S08. |
 | 2026-11-14 | S08 — P2.2 | Steps 1–5, 7, 8 ✅; step 6 ⚠️ (Distinctiveness 3 after 3 iterations, visual_debt.md). Living Sky shader + drawAtlas motes + tilt + reduce-motion, widget and Flame component sharing one renderer, sky scenes captured and reviewed. Measured cost, then baked the nebula noise, moved the flicker to Dart and added a shader warm-up: web 1.5 ms raster, 0 janky frames. Auto decisions D036–D037. USER_ACTIONS: UA-001 (optional real-device benchmark). Next: S09. |
+| 2026-11-14 | S09 — P2.3 | Steps 1–5, 7 ✅; step 6 ⚠️ (Distinctiveness 3; tide/orchid under deuteranopia need glyphs — visual_debt.md). BlockSkin interface, Candied Glass with 4 seeded hand-blown variants and §3.4 layers plus glass cues (D038), glyph paths, SkinAtlas with under/body batching and an LRU cache, two scenes captured and reviewed. Auto decision D038. No new USER_ACTIONS items. Next: S10. |
