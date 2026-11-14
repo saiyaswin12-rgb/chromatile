@@ -28,12 +28,13 @@ final class SkyTilt {
   /// Starts listening (reference-counted with [release]).
   void retain() {
     if (_users++ > 0) return;
-    try {
+    // The plugin also fails asynchronously outside the stream (e.g. its
+    // un-awaited sampling-period call when there is no sensor plugin); the
+    // guarded zone catches those too.
+    runZonedGuarded(() {
       _sub = accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval)
           .listen(_onEvent, onError: (_) => _stop(), cancelOnError: true);
-    } on Object {
-      _stop();
-    }
+    }, (_, _) => _stop());
   }
 
   /// Stops listening once every user has released.

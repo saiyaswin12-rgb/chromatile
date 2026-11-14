@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/config/game_config.dart';
 import '../../core/gen/rng.dart';
 import '../../core/model/piece.dart';
 import '../../debug/scene_harness.dart';
@@ -13,84 +14,61 @@ import '../../theme/skins/skin_atlas.dart';
 import '../../theme/tokens.dart';
 import '../vfx/prism_piece_renderer.dart';
 
-/// The workbench ledge the tray rests on (BUILD_PLAN §3.1 signature element
-/// 3, §6.2): a `benchWood` plank across the full width with `benchWoodLight`
-/// grain, a 3 dp `goldDeep` brass strip along its top edge, and the lamp's
-/// warm light falling on its left side. Pieces sit on it at the tray scale
-/// and cast their colored light onto the wood (§3.4 layer 0).
-class Workbench extends StatefulWidget {
-  const Workbench({
-    required this.pieces,
-    required this.cell,
-    this.height,
-    super.key,
-  });
+/// Draws the workbench ledge the tray rests on (BUILD_PLAN §3.1 signature
+/// element 3, §6.2): a `benchWood` plank across the full width with
+/// `benchWoodLight` grain, a 3 dp `goldDeep` brass strip along its top edge,
+/// and the lamp's warm light falling on its left side. Pieces sit on it at
+/// the tray scale and cast their colored light onto the wood (§3.4 layer 0).
+///
+/// Shared by the [Workbench] widget (scenes) and the Flame `TrayComponent`.
+final class WorkbenchRenderer {
+  WorkbenchRenderer({this.skin = const CandyGlass()});
 
-  /// The 3 tray slots, left to right (null = empty).
-  final List<Piece?> pieces;
+  final BlockSkin skin;
 
-  /// The board's cell size; tray pieces are drawn at
-  /// `Tokens.trayPieceScale` of it.
-  final double cell;
+  ui.Picture? _grain;
+  Size? _grainSize;
 
-  /// Defaults to the §6.2 tray height (24% of the screen).
-  final double? height;
+  /// The tray slot under x = [dx] on a bench [width] wide.
+  static int slotAt(double dx, double width) =>
+      (dx / (width / GameConfig.traySize)).floor().clamp(
+        0,
+        GameConfig.traySize - 1,
+      );
 
-  @override
-  State<Workbench> createState() => _WorkbenchState();
-}
-
-class _WorkbenchState extends State<Workbench>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker((e) => setState(() => _elapsed = e));
-  Duration _elapsed = Duration.zero;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!SceneClock.isFrozen) _ticker.start();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final h =
-        widget.height ?? MediaQuery.sizeOf(context).height * Tokens.trayHeight;
-    return SizedBox(
-      height: h,
-      width: double.infinity,
-      child: CustomPaint(
-        painter: _WorkbenchPainter(
-          widget.pieces,
-          widget.cell * Tokens.trayPieceScale,
-          MediaQuery.devicePixelRatioOf(context),
-          SceneClock.now(_elapsed),
-        ),
-      ),
+  /// The rectangle of slot [slot] on a bench of [size] (below the brass
+  /// strip and above [bottomInset], the navigation bar).
+  static Rect slotRect(int slot, Size size, {double bottomInset = 0}) {
+    final w = size.width / GameConfig.traySize;
+    return Rect.fromLTWH(
+      w * slot,
+      Tokens.brassStrip,
+      w,
+      size.height - Tokens.brassStrip - bottomInset,
     );
   }
-}
 
-class _WorkbenchPainter extends CustomPainter {
-  _WorkbenchPainter(this.pieces, this.cell, this.dpr, this.time);
-
-  final List<Piece?> pieces;
-  final double cell;
-  final double dpr;
-  final Duration time;
-
-  static ui.Picture? _grain;
-  static Size? _grainSize;
-
-  @override
-  void paint(Canvas canvas, Size size) {
+  /// Paints the bench at the canvas origin and [pieces] on it, each piece
+  /// cell [cell] dp wide (the board cell × `Tokens.trayPieceScale`).
+  /// [selected] lifts that slot's piece slightly (S14 debug tap mode).
+  /// [bottomInset] keeps the pieces above the navigation bar.
+  void paint(
+    Canvas canvas,
+    Size size, {
+    required List<Piece?> pieces,
+    required double cell,
+    required double dpr,
+    required Duration time,
+    int? selected,
+    double bottomInset = 0,
+  }) {
     _paintPlank(canvas, size);
-    _paintPieces(canvas, size);
+    _paintPieces(canvas, size, pieces, cell, dpr, time, selected, bottomInset);
+  }
+
+  void dispose() {
+    _grain?.dispose();
+    _grain = null;
   }
 
   void _paintPlank(Canvas canvas, Size size) {
@@ -112,6 +90,7 @@ class _WorkbenchPainter extends CustomPainter {
     );
     // Grain: long, gently wavy `benchWoodLight` lines (seeded, cached).
     if (_grain == null || _grainSize != size) {
+      _grain?.dispose();
       final rec = ui.PictureRecorder();
       final g = Canvas(rec);
       final rng = Rng(4242);
@@ -172,8 +151,16 @@ class _WorkbenchPainter extends CustomPainter {
     );
   }
 
-  void _paintPieces(Canvas canvas, Size size) {
-    final slotW = size.width / 3;
+  void _paintPieces(
+    Canvas canvas,
+    Size size,
+    List<Piece?> pieces,
+    double cell,
+    double dpr,
+    Duration time,
+    int? selected,
+    double bottomInset,
+  ) {
     final cells = <AtlasCell>[];
     final prisms = <(Rect, int)>[];
     final gap = Tokens.cellGap * Tokens.trayPieceScale;
@@ -182,9 +169,11 @@ class _WorkbenchPainter extends CustomPainter {
       final shape = piece.shape;
       final w = shape.width * cell + (shape.width - 1) * gap;
       final h = shape.height * cell + (shape.height - 1) * gap;
+      final area = slotRect(slot, size, bottomInset: bottomInset);
+      final lift = slot == selected ? cell * 0.35 : 0.0;
       final origin = Offset(
-        slotW * slot + (slotW - w) / 2,
-        Tokens.brassStrip + (size.height - Tokens.brassStrip - h) / 2,
+        area.left + (area.width - w) / 2,
+        area.top + (area.height - h) / 2 - lift,
       );
       for (final o in shape.cells) {
         final rect = Rect.fromLTWH(
@@ -206,9 +195,7 @@ class _WorkbenchPainter extends CustomPainter {
         }
       }
     }
-    SkinAtlasCache.instance
-        .get(const CandyGlass(), (cell * dpr).round())
-        .draw(canvas, cells);
+    SkinAtlasCache.instance.get(skin, (cell * dpr).round()).draw(canvas, cells);
     for (final (rect, slot) in prisms) {
       PrismPieceRenderer.instance?.paint(
         canvas,
@@ -218,6 +205,89 @@ class _WorkbenchPainter extends CustomPainter {
       );
     }
   }
+}
+
+/// The workbench as a Flutter widget (scenes); the game uses the Flame
+/// `TrayComponent` with the same [WorkbenchRenderer].
+class Workbench extends StatefulWidget {
+  const Workbench({
+    required this.pieces,
+    required this.cell,
+    this.height,
+    super.key,
+  });
+
+  /// The 3 tray slots, left to right (null = empty).
+  final List<Piece?> pieces;
+
+  /// The board's cell size; tray pieces are drawn at
+  /// `Tokens.trayPieceScale` of it.
+  final double cell;
+
+  /// Defaults to the §6.2 tray height (24% of the screen).
+  final double? height;
+
+  @override
+  State<Workbench> createState() => _WorkbenchState();
+}
+
+class _WorkbenchState extends State<Workbench>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((e) => setState(() => _elapsed = e));
+  Duration _elapsed = Duration.zero;
+  final WorkbenchRenderer _renderer = WorkbenchRenderer();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!SceneClock.isFrozen) _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _renderer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h =
+        widget.height ?? MediaQuery.sizeOf(context).height * Tokens.trayHeight;
+    return SizedBox(
+      height: h,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _WorkbenchPainter(
+          _renderer,
+          widget.pieces,
+          widget.cell * Tokens.trayPieceScale,
+          MediaQuery.devicePixelRatioOf(context),
+          SceneClock.now(_elapsed),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkbenchPainter extends CustomPainter {
+  _WorkbenchPainter(this.renderer, this.pieces, this.cell, this.dpr, this.time);
+
+  final WorkbenchRenderer renderer;
+  final List<Piece?> pieces;
+  final double cell;
+  final double dpr;
+  final Duration time;
+
+  @override
+  void paint(Canvas canvas, Size size) => renderer.paint(
+    canvas,
+    size,
+    pieces: pieces,
+    cell: cell,
+    dpr: dpr,
+    time: time,
+  );
 
   @override
   bool shouldRepaint(_WorkbenchPainter old) =>

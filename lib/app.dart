@@ -1,18 +1,19 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'debug/scene_harness.dart';
 import 'theme/tokens.dart';
 import 'theme/typography.dart';
 import 'ui/kit/app_scroll_behavior.dart';
+import 'ui/screens/game_screen.dart';
 
 /// Root widget.
 ///
 /// With a scene request (`?scene=<id>&t=<ms>` on web, `--dart-define=SCENE`
 /// on Android) it shows that §9.1 scene instead of the app.
 ///
-/// Otherwise, for now, the P0.8 smoke screen: `bgDeep` with the title. This
-/// is the only placeholder allowed by BUILD_PLAN §0.4 rule 6; it is replaced
-/// in S12/S28.
+/// Otherwise the Classic [GameScreen] (S14). Home and navigation replace
+/// this direct start in S28/S29.
 class ChromatileApp extends StatelessWidget {
   const ChromatileApp({super.key, this.scene});
 
@@ -27,27 +28,20 @@ class ChromatileApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final request = scene;
-    return WidgetsApp(
-      title: 'Chromatile',
-      color: Tokens.bgDeep,
-      debugShowCheckedModeBanner: false,
-      textStyle: Typography.bodyRegular,
-      // No Material anywhere (§3.9): a plain WidgetsApp, and app-wide
-      // scrolling without the platform overscroll glow.
-      builder: (context, _) => ScrollConfiguration(
-        behavior: const ChromatileScrollBehavior(),
-        child: request != null
-            ? SceneHost(request: request)
-            : const ColoredBox(
-                color: Tokens.bgDeep,
-                child: Center(
-                  child: Text(
-                    'Chromatile',
-                    textDirection: TextDirection.ltr,
-                    style: Typography.displayBold,
-                  ),
-                ),
-              ),
+    return ProviderScope(
+      child: WidgetsApp(
+        title: 'Chromatile',
+        color: Tokens.bgDeep,
+        debugShowCheckedModeBanner: false,
+        textStyle: Typography.bodyRegular,
+        // No Material anywhere (§3.9): a plain WidgetsApp, and app-wide
+        // scrolling without the platform overscroll glow.
+        builder: (context, _) => ScrollConfiguration(
+          behavior: const ChromatileScrollBehavior(),
+          child: request != null
+              ? SceneHost(request: request)
+              : const GameScreen(),
+        ),
       ),
     );
   }

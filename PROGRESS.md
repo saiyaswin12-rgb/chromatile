@@ -1,9 +1,9 @@
 # Progress
-**Current session:** S13 — Phase 2 visual review & look lock   **Phase:** P2   **Status:** done — waiting at GATE-S13
-**Next action:** Wait for GATE-S13 (USER_ACTIONS.md). When it is ticked or waived: process FEEDBACK.md, log the look lock, then run S14.
+**Current session:** S14 — Game wiring, board & tray components, game screen layout   **Phase:** P3   **Status:** done
+**Next action:** S15 (Drag & drop): start ritual, then `DragController`; remove the debug tap mode.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
-**Open human gate:** GATE-S13 (Phase 2 look review) — see USER_ACTIONS.md
+**Open human gate:** none (GATE-S13 passed 2026-11-14, D043)
 
 ## Session checklist   (✅ done · ⏸ done except deferred user steps · ⚠️ partial · [ ] not started)
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
@@ -20,7 +20,7 @@
 - ✅ S11 — Board slab, rim, wells, ice & stone, placement preview look (P2.5)
 - ✅ S12 — UI kit (P2.6)
 - ✅ S13 — Phase 2 visual review & look lock (P2.7 (completion) P2.9) 🚦 GATE-S13
-- [ ] S14 — Game wiring, board & tray components, game screen layout (P3.1)
+- ✅ S14 — Game wiring, board & tray components, game screen layout (P3.1)
 - [ ] S15 — Drag & drop (P3.2)
 - [ ] S16 — EventPlayer, placement squash, line clear VFX, particles (P3.3 P3.6)
 - [ ] S17 — HUD, score feedback, danger state, game over, basic results (P3.4 P3.5)
@@ -63,13 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S13: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ (fixes made; remaining component-level 3s logged, the composition scores 4) · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅ (GATE-S13 opened)
-- Competitor grid: `tool/screenshots/competitor_grid.mjs` (19 original procedural mocks). Pass 1 with `board_midgame`: "not much" sets it apart. Signatures strengthened with the composed screen `look_midgame` (HUD + `ScoreDisplay` + board + walnut `Workbench`, `lib/game/tray/workbench.dart`, `lib/ui/hud/score_display.dart`, new crown icon). Pass 2: distinct (cool sky over warm lamp-lit wood). D042.
-- Full §9.3 score table, spec-fidelity differences and the Android comparison are in `docs/reports/P2.md`; Android captures in `docs/screenshots/P2/android/` (+ `web_vs_android.png`). Two layout bugs found there and fixed (HUD safe area, gallery icon grid), with an Android-shaped widget test.
-- Provisional reference set: `docs/screenshots/reference/` (14 scenes + contact sheet + competitor grid).
-- **For S14:** reuse `Workbench` (tray look) and `ScoreDisplay`; the game screen layout is already sketched in `lib/debug/scenes/look_scenes.dart` (HUD in a top SafeArea, board centred, bench at 24% height).
-- **On gate pass:** process FEEDBACK first (apply look changes, recapture the reference set if the look changed), log the look lock in DECISIONS (`user`, or `auto` if waived), then S14.
-- End ritual: `flutter analyze` 0 issues; `flutter test` 324 passed, 1 skipped (§7, S45).
+S14: GATE-S13 processed first (user approval, look locked: D043; FEEDBACK #1). Step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
+- `lib/game/chromatile_game.dart` (`ChromatileGame`: state, `place`, `restart`, `results`/`states` streams, `whenReady`, debug tap mode), `lib/game/game_layout.dart` (`GameScreenLayout`), `lib/game/board/board_component.dart`, `lib/game/tray/tray_component.dart` (+ `WorkbenchRenderer` in `workbench.dart`), `lib/ui/screens/game_screen.dart`, `lib/ui/hud/game_hud.dart`, `lib/ui/hud/power_up_row.dart` (hidden until S40), `lib/ui/state/settings.dart` + `game_session.dart` (Riverpod). The app without a scene now opens the game directly. D044.
+- Scenes `game_screen_layout` and `game_screen_left_handed` (bot mid-game after 18 moves from the harness seed) captured into `docs/screenshots/P3/` and reviewed: §9.3 Distinct. 4 · Hand-made 4 · Depth 4 · Harmony 5 · Readability 4 · Polish 4 · Spec 5 (HUD 12%, board 324 dp centered, tray 24%, pieces 0.62). New debt: ember tray pieces vs the wood under deuteranopia (visual_debt.md, re-check S18).
+- Fixed on the way: the HUD score overflowed a short HUD band (now scales down); sensor plugin errors escaped `SkyTilt` (guarded zone); scoped provider overrides need declared `dependencies` (the first capture showed an empty board).
+- **For S15:** `ChromatileGame.place` is the single entry for moves; `BoardPreview.forMove(state, slot, row, col)` gives the snap preview; `GameScreenLayout` has the board and tray rects in screen coordinates; `WorkbenchRenderer.slotRect` gives each slot's area; delete `debugTapSlot`/`debugTapCell`, the `selected` lift and the debug tests. Tests that mount the game call `fakeSensors(tester)` (`test/ui/fake_sensors.dart`).
+- End ritual: `flutter analyze` 0 issues; `flutter test` 340 passed, 1 skipped (§7, S45).
 
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
@@ -103,7 +102,7 @@ S13: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ (fixes made; remaining
 - [x] P2.8 `capture.mjs` (§9.2), including a deuteranopia simulation pass and the contact sheet.
 - [x] P2.9 Run the §9.3 self-review and iterate until every score is ≥ 4.
 ### Phase 3 — Playable Classic (with real visuals)
-- [ ] P3.1 `ChromatileGame` (Flame) wiring the engine to `BoardComponent` and `TrayComponent`.
+- [x] P3.1 `ChromatileGame` (Flame) wiring the engine to `BoardComponent` and `TrayComponent`.
 - [ ] P3.2 `DragController`: finger offset, spring follow, snap preview with ghost cells, preview of the …
 - [ ] P3.3 `EventPlayer`: plays `ResolutionResult` events on a timeline, plus place squash and line clear …
 - [ ] P3.4 HUD: score count-up with fixed-width digits, best score, floating score text, best-score chase …
@@ -180,3 +179,4 @@ S13: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ (fixes made; remaining
 | 2026-11-14 | S11 — P2.5 | Steps 1–8 ✅. Board layout, renderer from BoardState (baked slab/halo/scratches/wash/wells + live rim, ice/stone atlas, blocks, caustic, gems, fog), engine-driven placement preview, BoardView; 3 scenes captured and reviewed, all scores ≥ 4. Auto decision D040. No new USER_ACTIONS items. Next: S12. |
 | 2026-11-14 | S12 — P2.6 | Steps 1–7 ✅. Glass UI kit (button, panel, 16 painted icons, coin counter, toggle, slider with gem knobs), no-Material scroll behavior and arch guard, ui_kit_gallery captured and reviewed against the Never list; full P2 set recaptured. Auto decision D041. No new USER_ACTIONS items. Next: S13. |
 | 2026-11-14 | S13 — P2.7 P2.9 | Steps 1–9 ✅. Competitor grid (19 original mocks): board alone read as dark-neon, so the screen was composed with the walnut workbench and gold score (look_midgame) → distinct; full score table, spec-fidelity list, Android check (2 layout bugs fixed), Phase 2 report, provisional reference set. Auto decision D042. USER_ACTIONS: GATE-S13 opened. Stopped at the gate. |
+| 2026-11-14 | S14 — P3.1 | GATE-S13 passed (user: "yes you can start"); look locked (D043). Steps 1–8 ✅. ChromatileGame with engine wiring and result/state streams, Board and Tray components on shared renderers, GameScreenLayout (§6.2 regions, safe area, left-handed), game screen with HUD overlay and hidden power-up row, Riverpod session/settings/best providers, debug tap-to-place, `game_screen_layout` scenes captured and reviewed. Auto decision D044. No new USER_ACTIONS items. Next: S15. |

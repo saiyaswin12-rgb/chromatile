@@ -19,7 +19,7 @@ foreach ($v in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_AVD_HOME',
 ## Commands
 | Task | Command |
 |---|---|
-| Run web (main iteration target) | `flutter run -d chrome` |
+| Run web (main iteration target) | `flutter run -d chrome` (no scene: the Classic game screen; S14 debug: tap a tray slot, then a board cell) |
 | Boot emulator | `Start-Process D:\dev\android-sdk\emulator\emulator.exe -ArgumentList '-avd','chromatile_pixel','-no-boot-anim','-gpu','host' -WindowStyle Hidden`, then poll `adb shell getprop sys.boot_completed` (≈45 s) and wait until `adb shell uptime` load < 6. (In S01, `flutter emulators --launch chromatile_pixel` returned without leaving an emulator running in the non-interactive shell; use the direct command.) |
 | Run Android | `flutter run -d emulator-5554` |
 | Stop emulator | `D:\dev\android-sdk\platform-tools\adb.exe emu kill` |

@@ -10,6 +10,7 @@ import '../theme/typography.dart';
 import '../ui/kit/sky_background.dart';
 import 'scene_ready.dart';
 import 'scenes/board_scenes.dart';
+import 'scenes/game_scenes.dart';
 import 'scenes/look_scenes.dart';
 import 'scenes/skin_scenes.dart';
 import 'scenes/sky_bench.dart';
@@ -115,6 +116,9 @@ abstract final class SceneHarness {
     'drag_preview_static': (context, s) => const DragPreviewStaticScene(),
     'ui_kit_gallery': (context, s) => const UiKitGalleryScene(),
     'look_midgame': (context, s) => const LookMidgameScene(),
+    'game_screen_layout': (context, s) => const GameScreenLayoutScene(),
+    'game_screen_left_handed': (context, s) =>
+        const GameScreenLayoutScene(leftHanded: true),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
@@ -128,6 +132,21 @@ abstract final class SceneHarness {
     GemRenderer.load,
     PrismPieceRenderer.load,
   ];
+
+  static final List<Future<void>> _holds = [];
+
+  /// Makes the host wait for [until] (e.g. a Flame game's own loading)
+  /// before it signals the capture tool. Scenes call it while building.
+  static void holdReadyUntil(Future<void> until) => _holds.add(until);
+
+  /// Waits for every held future, then forgets them.
+  static Future<void> _awaitHolds() async {
+    while (_holds.isNotEmpty) {
+      final pending = List.of(_holds);
+      _holds.clear();
+      await Future.wait(pending);
+    }
+  }
 }
 
 /// Shows the scene [request] asks for, frozen at its time, and signals the
@@ -157,10 +176,22 @@ class _SceneHostState extends State<SceneHost> {
   }
 
   // Two frames: the first lays out and loads glyphs, the second paints with
-  // them; then the capture tool may take its screenshot.
-  void _markReadyAfterTwoFrames() {
+  // them; then, once anything the scene held for (SceneHarness.holdReadyUntil)
+  // is done, two more frames, and the capture tool may take its screenshot.
+  void _markReadyAfterTwoFrames({bool held = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!held && SceneHarness._holds.isNotEmpty) {
+          SceneHarness._awaitHolds().then(
+            (_) {
+              if (mounted) _markReadyAfterTwoFrames(held: true);
+            },
+            onError: (Object e) =>
+                markSceneReady('error:scene load failed: $e'),
+          );
+          WidgetsBinding.instance.scheduleFrame();
+          return;
+        }
         final known = SceneHarness.scenes.containsKey(widget.request.id);
         markSceneReady(
           known
