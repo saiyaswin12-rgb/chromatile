@@ -54,6 +54,7 @@ final class BoardRenderer {
     double previewOpacity = 1,
     bool glyphs = false,
     double Function(int row, int col)? cellScale,
+    double? Function(int gemId)? gemScale,
     void Function(Canvas canvas)? overBlocks,
     double danger = 0,
   }) {
@@ -109,9 +110,19 @@ final class BoardRenderer {
       key: this,
     );
     for (final gem in board.gems) {
+      // A forming gem (§4.3 Gem Fusion) is hidden, then pops in scaled.
+      final scale = gemScale?.call(gem.id) ?? 1;
+      if (scale <= 0) continue;
+      final rect = layout.gemRect(gem);
       GemRenderer.instance?.paint(
         canvas,
-        layout.gemRect(gem),
+        scale == 1
+            ? rect
+            : Rect.fromCenter(
+                center: rect.center,
+                width: rect.width * scale,
+                height: rect.height * scale,
+              ),
         gem.color,
         time: time,
         gemId: gem.id,

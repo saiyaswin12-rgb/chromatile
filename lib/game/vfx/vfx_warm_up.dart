@@ -19,11 +19,12 @@ import 'event_timeline.dart';
 import 'float_text.dart';
 import 'particles.dart';
 
-/// Draws every effect once, off-screen, while the game loads (Â§4.9: "all
-/// shaders are precompiled"), so the first line clear, the first floating
-/// text of each size, NEW BEST and the game-over grey don't stall a visible
-/// frame. S18 measured 41â66 ms raster spikes on the first use of each on
-/// the web profile build (D048).
+/// Draws every effect once, off-screen, while the game loads (§4.9: "all
+/// shaders are precompiled"), so the first line clear, the first Gem
+/// Fusion and Prism Clear (S19), the first floating text of each size,
+/// NEW BEST and the game-over grey don't stall a visible frame. S18
+/// measured 41–66 ms raster spikes on the first use of each on the web
+/// profile build (D048).
 abstract final class VfxWarmUp {
   static bool _done = false;
 
@@ -51,12 +52,47 @@ abstract final class VfxWarmUp {
       seed: 1,
     );
     final (_, result) = GameEngine().place(state, TraySlot.left, 7, 7);
+    // A Prism Clear (spectral beam, rainbow shards, PRISM ×4) that also
+    // fuses a Gem in row 5 (slide, flash, pop, ring).
+    final prism = GameState.start(
+      board: BoardState.fromAscii('''
+        ........
+        ........
+        ........
+        ........
+        ........
+        AA......
+        A.......
+        TTTTTTT.
+      '''),
+      tray: Tray(const [
+        Piece(PieceShape.mono, ChromaColor.tide),
+        Piece(PieceShape.mono, ChromaColor.amber),
+        null,
+      ]),
+      seed: 1,
+    );
+    final (afterPrism, prismResult) = GameEngine().place(
+      prism,
+      TraySlot.left,
+      7,
+      7,
+    );
+    final (_, fusionResult) = GameEngine().place(
+      afterPrism,
+      TraySlot.middle,
+      6,
+      1,
+    );
     final particles = ParticleSystem(capacity: 160);
     final player = EventPlayer(particles: particles, layout: () => layout)
       ..haptics.enabled = false
       ..play(EventTimeline.build(result))
+      ..play(EventTimeline.build(prismResult))
+      ..play(EventTimeline.build(fusionResult))
       ..play(EventTimeline.newBest());
-    for (final t in const [0.13, 0.12, 0.08]) {
+    // Cross the 70 ms freeze, then draw the beams, the pop and the ring.
+    for (final t in const [0.13, 0.08, 0.12, 0.08]) {
       player.update(t);
       canvas
         ..save()
@@ -64,6 +100,7 @@ abstract final class VfxWarmUp {
       player.paintBoardEffects(canvas, layout.boardLayout, dpr);
       canvas.restore();
       particles.paint(canvas);
+      player.paintOverParticles(canvas);
       player.paintTexts(canvas);
     }
 

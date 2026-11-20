@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 
 import '../../core/config/game_config.dart';
 import '../../core/engine/game_event.dart';
+import '../../core/model/chroma_color.dart';
 import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import '../board/board_layout.dart';
@@ -23,8 +24,10 @@ abstract final class LineBeam {
   static const double core = 0.10;
   static const double glow = 0.75;
 
-  /// Paints [cue] [u] seconds after it started (board coordinates).
+  /// Paints [cue] [u] seconds after it started (board coordinates); a
+  /// Prism line gets the [SpectralBeam].
   static void paint(Canvas canvas, BoardLayout layout, BeamCue cue, double u) {
+    if (cue.line.isPrism) return SpectralBeam.paint(canvas, layout, cue, u);
     final sweep = Motion.lineBeam.inMicroseconds / 1e6;
     final fade = fadeOut.inMicroseconds / 1e6;
     if (u < 0 || u > sweep + fade) return;
@@ -84,6 +87,168 @@ abstract final class LineBeam {
     band(
       core * s * 3,
       Color.lerp(color, Tokens.textHigh, 0.7)!.withValues(alpha: 0.95 * alpha),
+    );
+  }
+}
+
+/// The Prism Clear's spectral beam (BUILD_PLAN §4.3): it sweeps the line
+/// outward from the drop center over `Motion.prismBeam` as a white core
+/// that splits into the 5 chroma bands, like light dispersed by a prism.
+/// The bands fan out from the drop center and run parallel after [knee]
+/// cells; the split opens over the first 60% of the sweep. Then it fades
+/// out over `Motion.prismBeamFade`. Proportions are not spec values (D050).
+abstract final class SpectralBeam {
+  /// Distance (cells) over which the bands fan out to full spread.
+  static const double knee = 2.2;
+
+  /// Distance between neighbouring band centers and a band's thickness,
+  /// × cell.
+  static const double bandGap = 0.2;
+  static const double bandWidth = 0.17;
+
+  static double _secs(Duration d) => d.inMicroseconds / 1e6;
+
+  static void paint(Canvas canvas, BoardLayout layout, BeamCue cue, double u) {
+    final sweep = _secs(Motion.prismBeam);
+    final fade = _secs(Motion.prismBeamFade);
+    if (u < 0 || u > sweep + fade) return;
+    final p = (u / sweep).clamp(0.0, 1.0);
+    final reach = Curves.easeOutCubic.transform(p);
+    final alpha = u <= sweep ? 1.0 : 1 - (u - sweep) / fade;
+    final split = Curves.easeInOut.transform((p / 0.6).clamp(0.0, 1.0));
+
+    const n = GameConfig.boardSize;
+    final line = cue.line;
+    final horizontal = line.axis == LineAxis.row;
+    final s = layout.cell;
+    Offset at(int k) => horizontal
+        ? layout.cellRect(line.index, k).center
+        : layout.cellRect(k, line.index).center;
+    final from = at(cue.from);
+    final dir = horizontal ? const Offset(1, 0) : const Offset(0, 1);
+    final normal = horizontal ? const Offset(0, 1) : const Offset(1, 0);
+    // The two sweep ends, each reaching half a cell past the end cells.
+    final ends = [
+      Offset.lerp(from, at(0) - dir * (s / 2), reach)!,
+      Offset.lerp(from, at(n - 1) + dir * (s / 2), reach)!,
+    ];
+    final kneeLen = knee * layout.pitch;
+    final lineColor = Tokens.swatch(line.dominantColor!).glow;
+
+    // A soft glow under everything, in the line's color.
+    final lo = ends[0];
+    final hi = ends[1];
+    final glowRect = Rect.fromPoints(
+      lo - normal * (s * 0.62),
+      hi + normal * (s * 0.62),
+    );
+    canvas.drawRect(
+      glowRect,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.linear(
+          glowRect.topLeft,
+          horizontal ? glowRect.bottomLeft : glowRect.topRight,
+          [
+            lineColor.withValues(alpha: 0),
+            lineColor.withValues(alpha: 0.28 * alpha),
+            lineColor.withValues(alpha: 0),
+          ],
+          const [0, 0.5, 1],
+        ),
+    );
+
+    for (final end in ends) {
+      final len = (end - from).distance;
+      if (len < 1) continue;
+      final out = (end - from) / len;
+      final k1 = math.min(kneeLen, len);
+      // White only at the prism point, then the band's own color.
+      final white = (0.45 * layout.pitch / len).clamp(0.02, 0.6);
+      final stops = [0.0, white, (white * 2.4).clamp(white, 1.0), 1.0];
+      // Each chroma band: a ribbon from the drop center that fans out to
+      // its offset by the knee, then runs parallel to the sweep's end.
+      for (var b = 0; b < ChromaColor.values.length; b++) {
+        final sw = Tokens.swatch(ChromaColor.values[b]);
+        final offset = (b - 2) * bandGap * s * split;
+        final half = bandWidth * s / 2 * (0.4 + 0.6 * split);
+        Offset point(double d, double side) {
+          final f = math.min(1.0, d / kneeLen);
+          return from + out * d + normal * (offset * f + side * half * f);
+        }
+
+        final path = Path()
+          ..moveTo(from.dx, from.dy)
+          ..lineTo(point(k1, -1).dx, point(k1, -1).dy)
+          ..lineTo(point(len, -1).dx, point(len, -1).dy)
+          ..lineTo(point(len, 1).dx, point(len, 1).dy)
+          ..lineTo(point(k1, 1).dx, point(k1, 1).dy)
+          ..close();
+        // The band itself (opaque, so it stays saturated over the white
+        // cell flashes), then an additive sheen in its light color.
+        canvas
+          ..drawPath(
+            path,
+            Paint()
+              ..shader = ui.Gradient.linear(from, end, [
+                Tokens.textHigh.withValues(alpha: 0.95 * alpha),
+                Color.lerp(
+                  sw.glow,
+                  sw.base,
+                  0.5,
+                )!.withValues(alpha: 0.95 * alpha),
+                sw.base.withValues(alpha: 0.92 * alpha),
+                sw.base.withValues(alpha: 0.75 * alpha),
+              ], stops),
+          )
+          ..drawPath(
+            path,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.05)
+              ..shader = ui.Gradient.linear(from, end, [
+                Tokens.textHigh.withValues(alpha: 0.5 * alpha),
+                sw.light.withValues(alpha: 0.35 * alpha),
+                sw.light.withValues(alpha: 0.25 * alpha),
+                sw.light.withValues(alpha: 0.15 * alpha),
+              ], stops),
+          );
+      }
+      // The white core: bright at the drop center, short, and thinning
+      // out as the light splits.
+      final coreHalf = s * 0.1 * (1 - 0.6 * split);
+      final coreEnd =
+          from + out * math.min(len, layout.pitch * (2.4 - 1.6 * split));
+      canvas.drawPath(
+        Path()
+          ..moveTo(
+            from.dx + normal.dx * coreHalf,
+            from.dy + normal.dy * coreHalf,
+          )
+          ..lineTo(coreEnd.dx, coreEnd.dy)
+          ..lineTo(
+            from.dx - normal.dx * coreHalf,
+            from.dy - normal.dy * coreHalf,
+          )
+          ..close(),
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = ui.Gradient.linear(from, coreEnd, [
+            Tokens.textHigh.withValues(alpha: alpha),
+            Tokens.textHigh.withValues(alpha: 0),
+          ]),
+      );
+    }
+    // The prism point: a white bloom at the drop center.
+    canvas.drawCircle(
+      from,
+      s * 0.7,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.radial(from, s * 0.7, [
+          Tokens.textHigh.withValues(alpha: 0.85 * alpha * (1 - 0.5 * p)),
+          Tokens.textHigh.withValues(alpha: 0),
+        ]),
     );
   }
 }

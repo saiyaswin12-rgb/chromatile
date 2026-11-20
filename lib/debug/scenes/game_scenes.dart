@@ -270,3 +270,92 @@ void dropScript(ChromatileGame game, Duration t) {
   drag.end(1);
   _advance(game, t);
 }
+
+/// Drags tray [slot]'s [shape] from its slot onto anchor ([row], [col]),
+/// lets it settle, and releases it (the move is committed; landing runs
+/// `Motion.drop` from here).
+void _dragAndDrop(
+  ChromatileGame game,
+  TraySlot slot,
+  PieceShape shape,
+  int row,
+  int col,
+) {
+  final drag = game.drag;
+  final layout = game.layout;
+  if (layout == null) return;
+  final tray = layout.tray;
+  drag
+    ..start(
+      1,
+      slot,
+      Offset(tray.left + tray.width / 6 * (2 * slot.index + 1), tray.center.dy),
+    )
+    ..move(1, drag.touchForAnchor(shape, row, col));
+  for (var i = 0; i < 60; i++) {
+    drag.update(1 / 120);
+  }
+  drag.end(1);
+}
+
+/// The `gem_fusion` preset (S19): two verdant blocks at (3, 3) and (3, 4);
+/// a verdant domino dropped under them at (4, 3) joins a second placement
+/// to them, so the 2×2 fuses into a Gem (§2.4 step 4) and clears nothing.
+/// An orchid Gem already sits on the board for comparison.
+GameState gemFusionState() => GameState.start(
+  board: BoardState.fromAscii('''
+    TA....OO
+    T..RR..O
+    .A.....A
+    ..RVV.T.
+    oo....TT
+    oo.A....
+    V...TA..
+    VVR..RAA
+  '''),
+  tray: Tray(const [
+    Piece(PieceShape.dominoH, ChromaColor.verdant),
+    Piece(PieceShape.t4A, ChromaColor.amber),
+    Piece(PieceShape.mono, ChromaColor.tide),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 1860, best: 5600);
+
+/// Scene `gem_fusion` (§9.1 `gem_fusion_t140`, §4.3): the domino is
+/// dropped at (4, 3); the scene shows [t] after the landing ends, i.e. t ms
+/// into the fusion (0–100 ms slide; from 100 ms the flash, the crystal pop
+/// and the ring), simulated in 1/120 s steps.
+void gemFusionScript(ChromatileGame game, Duration t) {
+  _dragAndDrop(game, TraySlot.left, PieceShape.dominoH, 4, 3);
+  _advance(game, Motion.drop + t);
+}
+
+/// The `prism_clear` preset (S19): row 4 is all tide except (4, 3); a tide
+/// `i3V` dropped at (2, 3) fills it, a Prism line (§2.4 step 5).
+GameState prismClearState() => GameState.start(
+  board: BoardState.fromAscii('''
+    .A....O.
+    .RR...O.
+    ......V.
+    OO..A.R.
+    TTT.TTTT
+    .V...AA.
+    .VV.R...
+    A...RR.T
+  '''),
+  tray: Tray(const [
+    Piece(PieceShape.i3V, ChromaColor.tide),
+    Piece(PieceShape.o2, ChromaColor.ember),
+    Piece(PieceShape.l4C, ChromaColor.amber),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 3120, best: 5600);
+
+/// Scene `prism_clear` (§9.1 `prism_clear_t150`, §4.3): the `i3V` is
+/// dropped at (2, 3); the scene shows [t] after the 70 ms hitstop ends,
+/// i.e. t ms of game time into the Prism Clear (the 260 ms spectral beam,
+/// rainbow shards, the sky tint and "PRISM ×4").
+void prismClearScript(ChromatileGame game, Duration t) {
+  _dragAndDrop(game, TraySlot.left, PieceShape.i3V, 2, 3);
+  _advance(game, Motion.drop + Motion.prismHitstop + t);
+}

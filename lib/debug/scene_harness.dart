@@ -138,11 +138,23 @@ abstract final class SceneHarness {
       initial: dropState,
       script: (game) => dropScript(game, s.t),
     ),
+    'gem_fusion': (context, s) => GameScreenLayoutScene(
+      initial: gemFusionState,
+      script: (game) => gemFusionScript(game, s.t),
+    ),
+    'prism_clear': (context, s) => GameScreenLayoutScene(
+      initial: prismClearState,
+      script: (game) => prismClearScript(game, s.t),
+    ),
     'play_bench': (context, s) => const PlayBenchScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
-  static const Set<String> liveScenes = {'sky_bench', 'vfx_bench', 'play_bench'};
+  static const Set<String> liveScenes = {
+    'sky_bench',
+    'vfx_bench',
+    'play_bench',
+  };
 
   /// Async assets every scene needs before it can render its final frame
   /// (shaders, atlases). The host waits for all of them.

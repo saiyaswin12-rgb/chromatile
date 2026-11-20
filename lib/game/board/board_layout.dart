@@ -52,9 +52,12 @@ final class BoardLayout {
       Rect.fromLTWH(padding + col * pitch, padding + row * pitch, cell, cell);
 
   /// A gem's 2×2 footprint, including the gap inside it.
-  Rect gemRect(Gem gem) => Rect.fromPoints(
-    cellRect(gem.row, gem.col).topLeft,
-    cellRect(gem.row + Gem.size - 1, gem.col + Gem.size - 1).bottomRight,
+  Rect gemRect(Gem gem) => gemRectAt(gem.row, gem.col);
+
+  /// The 2×2 footprint whose top-left cell is ([row], [col]).
+  Rect gemRectAt(int row, int col) => Rect.fromPoints(
+    cellRect(row, col).topLeft,
+    cellRect(row + Gem.size - 1, col + Gem.size - 1).bottomRight,
   );
 
   /// The cell under [point] (board coordinates), or null between cells or

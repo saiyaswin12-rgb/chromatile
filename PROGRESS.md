@@ -1,9 +1,9 @@
 # Progress
-**Current session:** S18 — Phase 3 review, profiling, automated play-test   **Phase:** P3   **Status:** done (GATE-S18 passed)
-**Next action:** S19 — start ritual first (process FEEDBACK item 2: GATE-S18 passed), then S19 (Hitstop system, Gem Fusion VFX, Prism Clear VFX).
+**Current session:** S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX   **Phase:** P4   **Status:** done
+**Next action:** S20 — Gem Burst & chain reactions (start ritual first).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
-**Open human gate:** none (GATE-S18 passed 2026-11-20 by the user: "You can close S18")
+**Open human gate:** none
 
 ## Session checklist   (✅ done · ⏸ done except deferred user steps · ⚠️ partial · [ ] not started)
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
@@ -25,7 +25,7 @@
 - ✅ S16 — EventPlayer, placement squash, line clear VFX, particles (P3.3 P3.6)
 - ✅ S17 — HUD, score feedback, danger state, game over, basic results (P3.4 P3.5)
 - ✅ S18 — Phase 3 review, profiling, automated play-test (P3.7 P3.8) 🚦 GATE-S18
-- [ ] S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX (P4.1 (part 1))
+- ✅ S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX (P4.1 (part 1))
 - [ ] S20 — Gem Burst & chain reactions (P4.1 (part 2))
 - [ ] S21 — Prism Meter, Prism Piece flow, Pristine (P4.2 P4.4)
 - [ ] S22 — Streak system visuals (P4.3)
@@ -63,13 +63,14 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S18: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ (one known first-placement hitch, cap reached → S24) · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ (GATE-S18 open)
-- Step 1–2: all P3 scenes recaptured + strips `drag_preview`, `drop_squash` (new scene), `line_clear`, `game_over_results`; game screen = approved look; every §9.3 score ≥ 4 (table in `docs/reports/P3.md`).
-- Step 3: `integration_test/playtest_test.dart` — 20/20 runs, 2,093 placements, 589 real drags, every drop on target, every run = headless replay, game over + real Replay tap each run. Profile mode via `flutter build apk --profile -t …` + `flutter drive --use-application-binary` (debug is too slow on the emulator). Commands in CLAUDE.md.
-- Step 4: `integration_test/perf_test.dart` + `test_driver/perf_driver.dart` (emulator: build 27.3/43.6 p95, raster 17.9/32.1 p95 — emulator overhead, D037 baseline); live `play_bench` scene on the web profile build: build 7.3/11.1 p95, raster 3.1/6.1 p95, 1/692 frames > 16.6 ms, 0/231 during clears, after the `VfxWarmUp` fix (`lib/game/vfx/vfx_warm_up.dart`, called from `ChromatileGame._prebake`). **Known:** first placement of a session: ~0.3 s gap + 47 ms raster on web → S24 performance pass.
-- Step 5: `docs/reports/P3_playtest.md` (feel checklist: all ✅, no motion change needed). Step 6: `build/chromatile-s18-debug.apk`, release web build in `build/web` (`cd tool; npm run serve`), `docs/reports/P3.md`. D048.
-- Emulator: the quick-boot snapshot had broken again (every app "failed to attach") → cold boot fixed it; the current state is healthy (saved by `adb emu kill`). Memory is tight: stop the emulator during Gradle builds.
-- **For S19:** process GATE-S18 feedback first. S19's hitstop must respect the §8.4 lock in `EventTimeline` (`lockUntil`); `VfxWarmUp` should also draw any new effect (Gem Fusion, Prism beam) so it doesn't stall on first use.
+S19: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
+- Step 1: FEEDBACK #2 (GATE-S18 passed, no notes) processed, nothing to fix (D049); the S18 play-test report listed no open fixes (the first-placement hitch stays with S24).
+- Step 2: `lib/game/vfx/hitstop.dart` (nested, capped at `Motion.hitstopCap` 180 ms, µs-exact). `EventPlayer.update` stops each timeline exactly at a `HitstopCue` and returns the game time that passed; `ChromatileGame.advance` feeds that to the ticker and the game-over sequence (drag, sky, particles stay on real time). Cue firing is now `[from, to)`. A freeze locks drops.
+- Step 3: Gem Fusion (`FusionCue`, `EventPlayer.gemScale` → `BoardRenderer.gemScale`, flash + ring, `ParticleSystem.fusionSparks`).
+- Step 4: Prism Clear (70 ms hitstop, `SpectralBeam` drawn above the particles via `EventPlayer.paintOverParticles`, rainbow shards, sky tint through `SkyComponent.params`, "PRISM ×4" via `FloatText.paintPrism`, heavy haptic). `VfxWarmUp` draws both effects at load.
+- Step 5: `test/game/alchemy_vfx_test.dart` (14 tests; 392 total).
+- Step 6: scenes `gem_fusion_t140`, `prism_clear_t150` + strips in `docs/screenshots/P4/`; all scores ≥ 4 (prism needed 3 iterations); table in `docs/reports/P4.md`. D050.
+- **For S20:** Gem Burst gets a `HitstopCue` per wave (`Motion.burstHitstopFor(depth)`); nesting/cap are already in `Hitstop`. Burst clears still use the S16 placeholder (`ClearCue.wave`). Draw new big light effects above the particles (`paintOverParticles`) or they wash out. Add the burst effect to `VfxWarmUp`.
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -184,3 +185,4 @@ S18: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ (one known first-place
 | 2026-11-20 | S16 — P3.3 P3.6 | Steps 1–7 ✅. EventTimeline (pure, one clock from the drop) + EventPlayer (concurrent timelines, §8.4 input lock), placement squash ripple, tray deal pop-in (elasticOut, 70 ms stagger), line clear (18 ms outward stagger, flash/scale/turn/fade, beams, shake by line count), pooled particles (400, shards + additive sparks, 2 draw calls), HapticsService; timeline tests; `line_clear_t120` + motion strip reviewed, all scores ≥ 4; peak 179/400 particles. Auto decision D046. No new USER_ACTIONS items. Next: S17. |
 | 2026-11-20 | S17 — P3.4 P3.5 | Steps 1–8 ✅. Score count-up with digit ticks (game clock), floating score text in 3 sizes with 6/8 and 7/8 tags and the odd-cell flash, best-score ghost line and once-per-run NEW BEST confetti, danger pulse (+ music hook), game-over sequence (desaturate, row-by-row fall, spring card), basic results card with RunStats and Replay, best score in shared_preferences; full start → game over → replay loop tested; `danger_state` and `game_over_results` + strip reviewed (1 fix iteration), all scores ≥ 4. Auto decision D047. No new USER_ACTIONS items. Next: S18. |
 | 2026-11-20 | S18 — P3.7 P3.8 | Steps 1–8 ✅. P3 scenes + 4 feel strips recaptured and scored (all ≥ 4); real-gesture play-test 20/20 runs (589 drags on target, replays equal); frame profile on emulator (overhead-dominated) and web profile (1/692 frames over budget after the new VfxWarmUp; first-placement hitch → S24); P3_playtest.md and P3.md written; debug APK + web build for the user. Auto decision D048. USER_ACTIONS: GATE-S18 opened. Stopped at the gate. |
+| 2026-11-20 | S19 — P4.1 (part 1) | Steps 1–7 ✅. GATE-S18 feedback processed (no change, D049). Hitstop (nested, capped, game time only), Gem Fusion VFX (slide, flash, 0.8→1.08→1.0 pop, glow ring), Prism Clear VFX (70 ms freeze, spectral beam splitting into 5 bands above the particles, rainbow shards, sky tint, PRISM ×4), warm-up extended; 14 new tests; `gem_fusion_t140` and `prism_clear_t150` + strips reviewed, all scores ≥ 4 (prism: 3 iterations). Auto decision D050. No new USER_ACTIONS items. Next: S20. |

@@ -96,6 +96,20 @@ abstract final class Motion {
   static const Duration prismHitstop = Duration(milliseconds: 70);
   static const Duration prismBeam = Duration(milliseconds: 260);
 
+  /// The longest one continuous (nested) freeze may last: the Gem Burst
+  /// cap below (not a separate spec value; `Hitstop`, D050).
+  static const Duration hitstopCap = burstHitstopMax;
+
+  /// Gem Fusion: the white flash and the `glow` ring shockwave that start
+  /// when the slide ends (not spec values, D050).
+  static const Duration fusionFlash = Duration(milliseconds: 140);
+  static const Duration fusionRing = Duration(milliseconds: 380);
+
+  /// Prism Clear: after the beam's sweep it fades out over this long, and
+  /// the "PRISM ×4" text stays this long (not spec values, D050).
+  static const Duration prismBeamFade = Duration(milliseconds: 160);
+  static const Duration prismText = Duration(milliseconds: 900);
+
   /// Gem Burst: hitstop 90 ms + 30 ms per extra chain depth, ≤ 180 ms.
   static const Duration burstHitstop = Duration(milliseconds: 90);
   static const Duration burstHitstopPerDepth = Duration(milliseconds: 30);

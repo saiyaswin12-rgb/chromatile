@@ -109,7 +109,8 @@ abstract final class FloatText {
       width += gap + p.width + 2 * padX;
     }
     final half = width / 2 + 8;
-    final cx = anchor.dx.clamp(half, math.max(half, screenWidth - half))
+    final cx = anchor.dx
+        .clamp(half, math.max(half, screenWidth - half))
         .toDouble();
     final center = Offset(cx, anchor.dy - rise);
 
@@ -167,6 +168,93 @@ abstract final class FloatText {
       p.paint(canvas, Offset(x + padX, -p.height / 2));
       x += p.width + 2 * padX;
     }
+    canvas.restore();
+  }
+
+  /// How far above the score text's anchor "PRISM ×4" sits, dp (D050).
+  static const double prismGap = 40;
+
+  /// "PRISM ×4" lettering size, dp (D050).
+  static const double prismSize = 26;
+
+  static final Map<String, (TextPainter, TextPainter)> _prismCache = {};
+
+  /// Paints "PRISM ×4" (§4.3) [t] seconds after its start, centered at
+  /// [anchor]: the line's color (`glow`) with a gold outline, a scale punch
+  /// 1.5 → 1.0 (`easeOutBack`, 200 ms), rising like the score text while
+  /// it lasts and fading over its last 250 ms (`Motion.prismText`).
+  static void paintPrism(
+    Canvas canvas,
+    PrismTextCue cue,
+    Offset anchor,
+    double t, {
+    required double screenWidth,
+  }) {
+    final total = _secs(Motion.prismText);
+    if (t < 0 || t >= total) return;
+    final sw = Tokens.swatch(cue.color);
+    final key = '${cue.label}|${cue.color.name}';
+    final (outline, fill) = _prismCache[key] ??= () {
+      TextPainter make(TextStyle style) => TextPainter(
+        text: TextSpan(text: cue.label, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final base = Typography.callout.copyWith(
+        fontSize: prismSize,
+        letterSpacing: 1.5,
+      );
+      return (
+        make(
+          base.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4
+              ..strokeJoin = StrokeJoin.round
+              ..color = Tokens.gold,
+            shadows: [
+              Shadow(
+                color: Tokens.bgDeep.withValues(alpha: 0.9),
+                blurRadius: 10,
+              ),
+              Shadow(
+                color: Tokens.lampWarm.withValues(alpha: 0.6),
+                blurRadius: 20,
+              ),
+            ],
+          ),
+        ),
+        make(base.copyWith(color: Color.lerp(sw.glow, sw.light, 0.35))),
+      );
+    }();
+    final pop = t < 0.2
+        ? 1.5 - 0.5 * Curves.easeOutBack.transform(t / 0.2)
+        : 1.0;
+    final rise =
+        Motion.floatRise *
+        Curves.easeOutCubic.transform(
+          (t / _secs(Motion.floatFade)).clamp(0.0, 1.0),
+        );
+    final fade = t > total - 0.25 ? (total - t) / 0.25 : 1.0;
+    final half = fill.width / 2 + 10;
+    final cx = anchor.dx
+        .clamp(half, math.max(half, screenWidth - half))
+        .toDouble();
+    final c = Offset(cx, anchor.dy - rise);
+    canvas
+      ..saveLayer(
+        Rect.fromCenter(
+          center: c,
+          width: fill.width * 1.6 + 80,
+          height: fill.height * 1.6 + 80,
+        ),
+        Paint()..color = Color.fromRGBO(255, 255, 255, fade.clamp(0, 1)),
+      )
+      ..translate(c.dx, c.dy)
+      ..scale(pop);
+    final at = Offset(-fill.width / 2, -fill.height / 2);
+    outline.paint(canvas, at);
+    fill.paint(canvas, at);
     canvas.restore();
   }
 

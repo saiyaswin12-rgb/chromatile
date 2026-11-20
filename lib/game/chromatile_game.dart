@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
+import '../core/config/game_config.dart';
 import '../core/engine/game_engine.dart';
 import '../core/engine/game_state.dart';
 import '../core/engine/resolution_result.dart';
@@ -15,6 +16,7 @@ import '../services/haptics_service.dart';
 import '../theme/motion.dart';
 import '../theme/skins/candy_glass.dart';
 import '../theme/skins/skin_atlas.dart';
+import '../theme/tokens.dart';
 import 'board/board_component.dart';
 import 'drag_controller.dart';
 import 'drag_layer.dart';
@@ -178,12 +180,17 @@ class ChromatileGame extends FlameGame {
   /// Plays [slot] at ([row], [col]) (the piece's top-left); returns the
   /// engine's result. Rejected moves leave [state] unchanged.
   ResolutionResult place(TraySlot slot, int row, int col) {
+    final before = _state.board;
     final (next, result) = engine.place(_state, slot, row, col);
     _results.add(result);
     if (result.accepted) {
       _state = next;
       stats = stats.add(result);
-      final timeline = EventTimeline.build(result);
+      final timeline = EventTimeline.build(
+        result,
+        before: before,
+        prismFactor: engine.config.purityFactorFor(GameConfig.boardSize),
+      );
       player.play(timeline);
       // The score counts up as the piece lands.
       ticker.countTo(next.score, delay: Motion.drop);
@@ -227,15 +234,30 @@ class ChromatileGame extends FlameGame {
 
   /// Advances the drag and the effects by [dt] seconds (scene scripts call
   /// it directly; frozen scenes don't advance by themselves).
+  ///
+  /// A hitstop (§4.3) freezes game time: the effects, the score count-up
+  /// and the game-over sequence stand still while the drag, the sky and
+  /// the particles keep running.
   void advance(double dt) {
     drag.update(dt);
-    player.update(dt);
-    ticker.update(dt);
-    gameOver.update(dt);
+    final gameDt = player.update(dt);
+    ticker.update(gameDt);
+    gameOver.update(gameDt);
     if (danger.value) {
       _dangerTime += Duration(microseconds: (dt * 1e6).round());
     }
+    _sky ??= children.whereType<SkyComponent>().firstOrNull;
+    final sky = _sky;
+    if (sky != null) {
+      final (color, strength) = player.skyTint;
+      sky.params = sky.params.copyWith(
+        tint: color == null ? null : Tokens.swatch(color).base,
+        tintStrength: strength,
+      );
+    }
   }
+
+  SkyComponent? _sky;
 
   /// §4.5 danger state for [state]: fewer than 2 tray pieces fit anywhere
   /// (or, with a single piece left, that one doesn't: D047). Never during

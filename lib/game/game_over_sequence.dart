@@ -47,11 +47,8 @@ final class GameOverSequence extends ChangeNotifier {
   static const double dimTo = 0.88;
 
   /// The card's spring (slight overshoot).
-  static final SpringDescription cardSpring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 210,
-    ratio: 0.68,
-  );
+  static final SpringDescription cardSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 210, ratio: 0.68);
 
   Duration? _t;
   BoardState _board = BoardState.empty();
@@ -82,8 +79,7 @@ final class GameOverSequence extends ChangeNotifier {
   bool get resultsShown => _t != null && _t! >= _resultsAt;
 
   /// Time since the results card started.
-  Duration get resultsTime =>
-      resultsShown ? _t! - _resultsAt : Duration.zero;
+  Duration get resultsTime => resultsShown ? _t! - _resultsAt : Duration.zero;
 
   /// The card's rise, 0 (below the screen) → 1 (in place), with a slight
   /// spring overshoot.
@@ -250,9 +246,8 @@ final class GameOverSequence extends ChangeNotifier {
           gemId: gem.id,
         );
       } else {
-        SpecialCellAtlas.forCellPx(
-          (cell * dpr).round(),
-        ).draw(canvas, [(f.cell.kind, rect, (f.row * 3 + f.col) % 2)]);
+        SpecialCellAtlas.forCellPx((cell * dpr).round())
+            .draw(canvas, [(f.cell.kind, rect, (f.row * 3 + f.col) % 2)]);
       }
       canvas.restore();
     }

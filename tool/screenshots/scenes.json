@@ -1,4 +1,5 @@
 {
   "P2": ["tokens_swatch", "sky_default", "sky_tint_orchid", "sky_reduced", "skin_candyGlass", "blocks_on_sky", "gem_formed", "prism_piece_tray", "caustic_closeup", "board_empty", "board_midgame", "drag_preview_static", "ui_kit_gallery", "look_midgame"],
-  "P3": ["game_screen_layout", "game_screen_left_handed", "drag_preview", "line_clear_t120", "danger_state", "game_over_results"]
+  "P3": ["game_screen_layout", "game_screen_left_handed", "drag_preview", "line_clear_t120", "danger_state", "game_over_results"],
+  "P4": ["gem_fusion_t140", "prism_clear_t150"]
 }

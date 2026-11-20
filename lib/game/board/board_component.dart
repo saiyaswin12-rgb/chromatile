@@ -77,6 +77,7 @@ class BoardComponent extends PositionComponent
       previewOpacity: game.drag.previewOpacity,
       glyphs: game.glyphs,
       cellScale: player.active == 0 ? null : player.squashScale,
+      gemScale: player.active == 0 ? null : player.gemScale,
       overBlocks: (c) => player.paintBoardEffects(
         c,
         renderer.layout,

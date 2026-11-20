@@ -102,12 +102,25 @@ final class ParticleSystem {
   /// §4.2: 6–10 glass shards (gravity 1400 px/s², random spin, 600–900 ms)
   /// and 4 soft sparks for a cell of side [cell] centered at [center].
   /// Speeds, sizes and the spark life are not spec values (D046).
-  void burstCell(Offset center, double cell, Color shard, Color glow) {
+  ///
+  /// With a [palette] (a Prism Clear, §4.3) the cell shatters into
+  /// rainbow shards: shards and sparks take the palette's colors in turn,
+  /// starting at a random one.
+  void burstCell(
+    Offset center,
+    double cell,
+    Color shard,
+    Color glow, {
+    List<Color>? palette,
+  }) {
     final n =
         Motion.shardsMin +
         _rng.nextInt(Motion.shardsMax - Motion.shardsMin + 1);
     final lifeMin = Motion.shardLifeMin.inMicroseconds / 1e6;
     final lifeMax = Motion.shardLifeMax.inMicroseconds / 1e6;
+    final first = palette == null ? 0 : _rng.nextInt(palette.length);
+    Color pick(int k, Color fallback) =>
+        palette == null ? fallback : palette[(first + k) % palette.length];
     for (var k = 0; k < n; k++) {
       final a = _rand(0, 2 * math.pi);
       final speed = _rand(2.5, 9) * cell;
@@ -117,7 +130,7 @@ final class ParticleSystem {
         velocity: Offset(math.cos(a) * speed, math.sin(a) * speed - 4 * cell),
         size: _rand(0.12, 0.24) * cell,
         life: _rand(lifeMin, lifeMax),
-        color: shard,
+        color: pick(k, shard),
         gravity: Motion.shardGravity,
         spin: _rand(-14, 14),
         rotation: _rand(0, 2 * math.pi),
@@ -132,8 +145,28 @@ final class ParticleSystem {
         velocity: Offset(math.cos(a) * speed, math.sin(a) * speed - cell),
         size: _rand(0.35, 0.6) * cell,
         life: _rand(0.35, 0.55),
-        color: glow,
+        // Rainbow sparks are dimmer: many hues add up to white.
+        color: palette == null
+            ? glow
+            : pick(k + 2, glow).withValues(alpha: 0.45),
         gravity: 0.2 * Motion.shardGravity,
+      );
+    }
+  }
+
+  /// A Gem Fusion's crystal pop (§4.3): [count] soft `glow` sparks thrown
+  /// out from the gem's center (not spec values, D050).
+  void fusionSparks(Offset center, double cell, Color glow, {int count = 10}) {
+    for (var k = 0; k < count; k++) {
+      final a = 2 * math.pi * (k + _rand(0, 0.6)) / count;
+      final speed = _rand(2.5, 4.5) * cell;
+      spawn(
+        ParticleKind.spark,
+        at: center + Offset(math.cos(a), math.sin(a)) * (0.7 * cell),
+        velocity: Offset(math.cos(a) * speed, math.sin(a) * speed),
+        size: _rand(0.3, 0.5) * cell,
+        life: _rand(0.3, 0.45),
+        color: glow,
       );
     }
   }
@@ -264,11 +297,11 @@ final class ParticleSystem {
         }
         // Its additive glow.
         glowXf.add(_dotXf(i, s * 3.2));
-        glowColors.add(base.withValues(alpha: 0.35 * a));
+        glowColors.add(base.withValues(alpha: base.a * 0.35 * a));
         glowRects.add(src);
       } else {
         glowXf.add(_dotXf(i, s * 2));
-        glowColors.add(base.withValues(alpha: 0.85 * a));
+        glowColors.add(base.withValues(alpha: base.a * 0.85 * a));
         glowRects.add(src);
       }
     }

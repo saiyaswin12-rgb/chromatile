@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart' show immutable;
 
 import '../../core/engine/game_event.dart';
 import '../../core/engine/resolution_result.dart';
+import '../../core/model/board_state.dart';
 import '../../core/model/chroma_color.dart';
 import '../../services/haptics_service.dart';
 import '../../theme/motion.dart';
+import '../../theme/skins/block_skin.dart';
+import 'beams.dart';
 
 /// A placed cell's squash (§4.1): 1.0 → 0.88 → 1.06 → 1.0 from [start].
 @immutable
@@ -22,7 +25,13 @@ final class SquashCue {
 /// had no chroma color (ice, stone).
 @immutable
 final class ClearCue {
-  const ClearCue(this.cell, this.start, this.color, {this.wave = 0});
+  const ClearCue(
+    this.cell,
+    this.start,
+    this.color, {
+    this.wave = 0,
+    this.rainbow = false,
+  });
   final ClearedCell cell;
   final Duration start;
   final ChromaColor? color;
@@ -30,9 +39,104 @@ final class ClearCue {
   /// 0 = a line clear; k ≥ 1 = the k-th Gem Burst wave (S16 placeholder
   /// look until S20).
   final int wave;
+
+  /// The cell is in a Prism line: it shatters into rainbow shards (§4.3).
+  final bool rainbow;
 }
 
-/// A line beam (§4.2) sweeping outward from the drop center along [line].
+/// A freeze-frame (§4.3) of [length] of real time at game time [start]:
+/// the timelines stop there and resume after it (`Hitstop`).
+@immutable
+final class HitstopCue {
+  const HitstopCue(this.start, this.length);
+  final Duration start;
+  final Duration length;
+}
+
+/// A Gem Fusion (§4.3) starting at [start]: the 4 blocks of [color] slide
+/// toward the 2×2 center over `Motion.fusionSlide`, then a white flash,
+/// the crystal pops 0.8 → 1.08 → 1.0 (`Motion.fusionPop`, `elasticOut`)
+/// and a `glow` ring shockwave spreads. [variants] are the 4 blocks' skin
+/// variants in [Fused.cells] order. When the same move clears the new gem
+/// ([cleared]), its cells are drawn by their clear cues and only the flash
+/// and the ring play.
+@immutable
+final class FusionCue {
+  const FusionCue({
+    required this.gemId,
+    required this.row,
+    required this.col,
+    required this.color,
+    required this.start,
+    required this.variants,
+    this.cleared = false,
+  });
+  final int gemId;
+  final int row;
+  final int col;
+  final ChromaColor color;
+  final Duration start;
+  final List<int> variants;
+  final bool cleared;
+
+  /// The 4 cells, row-major (as [Fused.cells]).
+  List<(int, int)> get cells => [
+    (row, col),
+    (row, col + 1),
+    (row + 1, col),
+    (row + 1, col + 1),
+  ];
+
+  /// When the slide ends: the flash, the crystal pop and the ring start.
+  Duration get popStart => start + Motion.fusionSlide;
+
+  /// When everything of the fusion is over.
+  Duration get end =>
+      popStart +
+      [
+        Motion.fusionPop,
+        Motion.fusionFlash,
+        Motion.fusionRing,
+      ].reduce((a, b) => a > b ? a : b);
+}
+
+/// The sky tints toward [color] for `Motion.skyPrismTint` from [start]
+/// (§3.7, a Prism Clear).
+@immutable
+final class SkyTintCue {
+  const SkyTintCue(this.start, this.color);
+  final Duration start;
+  final ChromaColor color;
+}
+
+/// "PRISM ×[factor]" (§4.3) in [color] with a gold outline, above the
+/// score text at the drop center ([row], [col]).
+@immutable
+final class PrismTextCue {
+  const PrismTextCue({
+    required this.start,
+    required this.row,
+    required this.col,
+    required this.color,
+    required this.factor,
+  });
+  final Duration start;
+  final int row;
+  final int col;
+  final ChromaColor color;
+  final double factor;
+
+  /// The lettering: "PRISM ×4".
+  String get label {
+    final f = factor == factor.roundToDouble()
+        ? factor.toInt().toString()
+        : factor.toString();
+    return 'PRISM ×$f';
+  }
+}
+
+/// A line beam (§4.2) sweeping outward from the drop center along [line];
+/// for a Prism line, the spectral beam of §4.3 (`Motion.prismBeam`).
 @immutable
 final class BeamCue {
   const BeamCue(this.line, this.start, this.from);
@@ -41,6 +145,9 @@ final class BeamCue {
 
   /// The index along the line the sweep starts from (the drop center).
   final int from;
+
+  /// The sweep's length: the spectral beam for a Prism line.
+  Duration get sweep => line.isPrism ? Motion.prismBeam : Motion.lineBeam;
 }
 
 /// A screen shake of [amplitude] px from [start], decaying (§4.2).
@@ -145,12 +252,22 @@ final class EventTimeline {
     this.texts = const [],
     this.oddCells = const [],
     this.newBest = const [],
+    this.hitstops = const [],
+    this.fusions = const [],
+    this.skyTints = const [],
+    this.prismTexts = const [],
     this.lockUntil = Duration.zero,
     this.end = Duration.zero,
   });
 
-  /// The timeline of [result] (an accepted move).
-  factory EventTimeline.build(ResolutionResult result) {
+  /// The timeline of [result] (an accepted move). [before] (the board the
+  /// move was played on) gives the fused blocks their skin variants;
+  /// [prismFactor] is the purity factor the "PRISM ×4" text shows.
+  factory EventTimeline.build(
+    ResolutionResult result, {
+    BoardState? before,
+    double prismFactor = 4,
+  }) {
     final placed = result.eventsOf<Placed>();
     if (placed.isEmpty) return const EventTimeline();
     final p = placed.single;
@@ -178,6 +295,9 @@ final class EventTimeline {
           }
         }
       }
+      final prismCells = {
+        for (final line in e.lines.where((l) => l.isPrism)) ...line.cells,
+      };
       for (final c in e.cells) {
         cleared.add((c.row, c.col));
         var start = after(land, Motion.clearStagger, dist(c.row, c.col));
@@ -185,7 +305,14 @@ final class EventTimeline {
             start < land + Motion.oddCellFlash) {
           start = land + Motion.oddCellFlash;
         }
-        clears.add(ClearCue(c, start, c.before.color));
+        clears.add(
+          ClearCue(
+            c,
+            start,
+            c.before.color,
+            rainbow: prismCells.contains((c.row, c.col)),
+          ),
+        );
       }
       for (final line in e.lines) {
         beams.add(
@@ -227,7 +354,51 @@ final class EventTimeline {
     final shakes = <ShakeCue>[
       if (Motion.shakeFor(lines) > 0) ShakeCue(land, Motion.shakeFor(lines)),
     ];
-    if (lines > 0) haptics.add(HapticCue(land, HapticKind.medium));
+    // §4.3 Prism Clear: a freeze-frame as the piece lands, then the
+    // spectral beam (the line's BeamCue), rainbow shards, the sky tint and
+    // "PRISM ×4"; §4.8: a heavy haptic instead of the medium clear one.
+    final prismLines = result.lines.where((l) => l.isPrism).toList();
+    final hitstops = <HitstopCue>[
+      if (prismLines.isNotEmpty) const HitstopCue(land, Motion.prismHitstop),
+    ];
+    final skyTints = <SkyTintCue>[
+      if (prismLines.isNotEmpty)
+        SkyTintCue(land, prismLines.first.dominantColor!),
+    ];
+    if (prismLines.isNotEmpty) {
+      haptics.add(HapticCue(land, HapticKind.heavy));
+    } else if (lines > 0) {
+      haptics.add(HapticCue(land, HapticKind.medium));
+    }
+
+    // §4.3 Gem Fusion: from landing; a gem the same move clears keeps
+    // only its flash and ring (its cells leave with the clear).
+    final fusions = <FusionCue>[];
+    for (final f in result.eventsOf<Fused>()) {
+      int variant((int, int) rc) {
+        final (r, c) = rc;
+        final id = p.cells.contains(rc)
+            ? p.placementId
+            : before?.cellAt(r, c).placementId ?? 0;
+        return BlockSkin.variantFor(r, c, id);
+      }
+
+      fusions.add(
+        FusionCue(
+          gemId: f.gemId,
+          row: f.row,
+          col: f.col,
+          color: f.color,
+          start: land,
+          variants: [for (final rc in f.cells) variant(rc)],
+          cleared: f.cells.any(cleared.contains),
+        ),
+      );
+      final pop = land + Motion.fusionSlide;
+      if (!haptics.any((h) => h.start == pop)) {
+        haptics.add(HapticCue(pop, HapticKind.medium));
+      }
+    }
 
     final squashes = [
       for (final (r, c) in p.cells)
@@ -251,11 +422,23 @@ final class EventTimeline {
           color: dominantOf(result.lines),
           size: sizeFor(result),
           tags: [
-            for (final l in result.lines.toList()
-              ..sort((a, b) => b.purity.compareTo(a.purity)))
+            for (final l
+                in result.lines.toList()
+                  ..sort((a, b) => b.purity.compareTo(a.purity)))
               if (l.purity == 6 || l.purity == 7)
                 PurityTag(l.purity, l.dominantColor),
           ],
+        ),
+    ];
+    // One "PRISM ×4" per move, in the first Prism line's color (D050).
+    final prismTexts = <PrismTextCue>[
+      if (prismLines.isNotEmpty)
+        PrismTextCue(
+          start: land,
+          row: center.$1,
+          col: center.$2,
+          color: prismLines.first.dominantColor!,
+          factor: prismFactor,
         ),
     ];
 
@@ -281,7 +464,20 @@ final class EventTimeline {
     }
     if (clears.isNotEmpty) extend(clearEnd + Motion.shardLifeMax);
     for (final b in beams) {
-      extend(b.start + Motion.lineBeam);
+      extend(
+        b.start +
+            b.sweep +
+            (b.line.isPrism ? Motion.prismBeamFade : LineBeam.fadeOut),
+      );
+    }
+    for (final f in fusions) {
+      extend(f.end);
+    }
+    for (final s in skyTints) {
+      extend(s.start + Motion.skyPrismTint);
+    }
+    for (final t in prismTexts) {
+      extend(t.start + Motion.prismText);
     }
     for (final s in shakes) {
       extend(s.start + Motion.shakeDecay);
@@ -302,6 +498,10 @@ final class EventTimeline {
       deals: deals,
       texts: texts,
       oddCells: oddCells,
+      hitstops: hitstops,
+      fusions: fusions,
+      skyTints: skyTints,
+      prismTexts: prismTexts,
       lockUntil: lockUntil,
       end: end,
     );
@@ -378,7 +578,14 @@ final class EventTimeline {
   final List<OddCellCue> oddCells;
   final List<NewBestCue> newBest;
 
-  /// Drops are held until this time (zero: never locked).
+  /// Freeze-frames, in start order.
+  final List<HitstopCue> hitstops;
+  final List<FusionCue> fusions;
+  final List<SkyTintCue> skyTints;
+  final List<PrismTextCue> prismTexts;
+
+  /// Drops are held until this time (zero: never locked). A running
+  /// hitstop locks them too (`EventPlayer.isLocked`).
   final Duration lockUntil;
 
   /// When everything (including the last shard) is over.
