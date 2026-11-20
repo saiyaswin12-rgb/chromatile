@@ -43,7 +43,16 @@ class BoardComponent extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    _renderer?.paint(
+    final renderer = _renderer;
+    if (renderer == null) return;
+    final player = game.player;
+    final shake = player.shake;
+    if (shake != Offset.zero) {
+      canvas
+        ..save()
+        ..translate(shake.dx, shake.dy);
+    }
+    renderer.paint(
       canvas,
       game.displayBoard,
       time: SceneClock.now(_elapsed),
@@ -51,7 +60,15 @@ class BoardComponent extends PositionComponent
       preview: game.drag.preview,
       previewOpacity: game.drag.previewOpacity,
       glyphs: game.glyphs,
+      cellScale: player.active == 0 ? null : player.squashScale,
+      overBlocks: (c) => player.paintBoardEffects(
+        c,
+        renderer.layout,
+        game.dpr,
+        glyphs: game.glyphs,
+      ),
     );
+    if (shake != Offset.zero) canvas.restore();
   }
 
   @override

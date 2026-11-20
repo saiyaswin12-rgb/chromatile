@@ -121,6 +121,10 @@ abstract final class SceneHarness {
         const GameScreenLayoutScene(leftHanded: true),
     'drag_preview': (context, s) =>
         GameScreenLayoutScene(script: (game) => dragScript(game, s.t)),
+    'line_clear': (context, s) => GameScreenLayoutScene(
+      initial: lineClearState,
+      script: (game) => lineClearScript(game, s.t),
+    ),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).

@@ -59,6 +59,12 @@ final class DragController {
   void Function(ResolutionResult result)? onPlaced;
   void Function()? onInvalidDrop;
 
+  /// While true, a release waits on its anchor until drops unlock (§8.4:
+  /// input locks during clear animations of 200 ms or more; pickup and
+  /// dragging stay free).
+  bool Function()? isDropLocked;
+  bool _releasePending = false;
+
   /// Extra distance (cells) the current anchor keeps the ghost before a
   /// nearer anchor takes over, so it doesn't flicker between two (D045).
   static const double hysteresisCells = 0.15;
@@ -222,6 +228,7 @@ final class DragController {
     _anchor = null;
     _preview = null;
     _ghost = 0;
+    _releasePending = false;
     onPickup?.call();
     return true;
   }
@@ -229,12 +236,18 @@ final class DragController {
   /// The dragging pointer moved to [touch].
   void move(int pointer, Offset touch) {
     if (_phase != DragPhase.dragging || pointer != _pointer) return;
+    if (_releasePending) return; // the finger is already up
     _touch = touch;
   }
 
   /// The dragging pointer lifted: drop on the ghost's anchor, or return.
   void end(int pointer) {
     if (_phase != DragPhase.dragging || pointer != _pointer) return;
+    if (_ghost > 0 && _anchor != null && (isDropLocked?.call() ?? false)) {
+      _releasePending = true;
+      return;
+    }
+    _releasePending = false;
     final anchor = _ghost > 0 ? _anchor : null;
     if (anchor == null) return _return(invalid: true);
     final before = game.state.board;
@@ -263,6 +276,7 @@ final class DragController {
   /// Cancels a drag (app paused, pointer lost): the piece goes back to its
   /// slot. With [instant] it is there at once (restart).
   void cancel({bool instant = false}) {
+    _releasePending = false;
     if (_phase == DragPhase.dragging) _return(invalid: false);
     if (instant) _finishAnimation();
   }
@@ -355,6 +369,7 @@ final class DragController {
       left -= h;
     }
     _updateSnap(dt);
+    if (_releasePending && !(isDropLocked?.call() ?? false)) end(_pointer!);
   }
 
   void _updateSnap(double dt) {

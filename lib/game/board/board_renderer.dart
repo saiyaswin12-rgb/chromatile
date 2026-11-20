@@ -41,6 +41,9 @@ final class BoardRenderer {
 
   /// Paints [board] at [time] with the board's top-left at the canvas
   /// origin. [rimIntensity] (0–1) is the streak-driven rim light (§4.4).
+  /// [cellScale] scales a block about its center (placement squash);
+  /// [overBlocks] paints above the blocks, gems and ice but under the
+  /// preview (the clearing cells of the EventPlayer).
   void paint(
     Canvas canvas,
     BoardState board, {
@@ -50,6 +53,8 @@ final class BoardRenderer {
     BoardPreview? preview,
     double previewOpacity = 1,
     bool glyphs = false,
+    double Function(int row, int col)? cellScale,
+    void Function(Canvas canvas)? overBlocks,
   }) {
     _paintBase(canvas, dpr);
     _paintRim(canvas, rimIntensity);
@@ -66,7 +71,14 @@ final class BoardRenderer {
         switch (cell.kind) {
           case CellKind.block:
             final variant = BlockSkin.variantFor(r, c, cell.placementId ?? 0);
-            blocks.add(AtlasCell(rect, cell.color!, variant));
+            blocks.add(
+              AtlasCell(
+                rect,
+                cell.color!,
+                variant,
+                scale: cellScale?.call(r, c) ?? 1,
+              ),
+            );
             outlines.addRRect(
               skin.variant(cell.color!, variant).shape(s, rect.topLeft),
             );
@@ -106,6 +118,7 @@ final class BoardRenderer {
     for (final (rect, seed) in ice) {
       SpecialCellAtlas.paintIceFog(canvas, rect, time, seed);
     }
+    overBlocks?.call(canvas);
     if (preview != null && previewOpacity > 0) {
       // The ghost lerps in (§4.1 snap preview): fade the whole preview.
       final fade = previewOpacity < 1;

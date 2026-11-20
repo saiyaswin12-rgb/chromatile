@@ -74,6 +74,7 @@ final class WorkbenchRenderer {
   /// Paints the bench at the canvas origin and [pieces] on it, each piece
   /// cell [cell] dp wide (the board cell × `Tokens.trayPieceScale`).
   /// [hidden] leaves that slot's piece out (it is being dragged).
+  /// [slotScale] scales a slot's piece about its center (deal pop-in).
   /// [bottomInset] keeps the pieces above the navigation bar.
   void paint(
     Canvas canvas,
@@ -84,9 +85,20 @@ final class WorkbenchRenderer {
     required Duration time,
     int? hidden,
     double bottomInset = 0,
+    double Function(int slot)? slotScale,
   }) {
     _paintPlank(canvas, size);
-    _paintPieces(canvas, size, pieces, cell, dpr, time, hidden, bottomInset);
+    _paintPieces(
+      canvas,
+      size,
+      pieces,
+      cell,
+      dpr,
+      time,
+      hidden,
+      bottomInset,
+      slotScale,
+    );
   }
 
   void dispose() {
@@ -183,6 +195,7 @@ final class WorkbenchRenderer {
     Duration time,
     int? hidden,
     double bottomInset,
+    double Function(int slot)? slotScale,
   ) {
     final cells = <AtlasCell>[];
     final prisms = <(Rect, int)>[];
@@ -190,6 +203,8 @@ final class WorkbenchRenderer {
     for (final (slot, piece) in pieces.indexed) {
       if (piece == null || slot == hidden) continue;
       final shape = piece.shape;
+      final k = slotScale?.call(slot) ?? 1;
+      if (k <= 0) continue;
       final origin = pieceOrigin(
         slot,
         shape,
@@ -197,21 +212,42 @@ final class WorkbenchRenderer {
         cell,
         bottomInset: bottomInset,
       );
+      final center =
+          origin +
+          Offset(
+            (shape.width * cell + (shape.width - 1) * gap) / 2,
+            (shape.height * cell + (shape.height - 1) * gap) / 2,
+          );
       for (final o in shape.cells) {
-        final rect = Rect.fromLTWH(
+        final full = Rect.fromLTWH(
           origin.dx + o.col * (cell + gap),
           origin.dy + o.row * (cell + gap),
           cell,
           cell,
         );
+        final rect = k == 1
+            ? full
+            : Rect.fromCenter(
+                center: center + (full.center - center) * k,
+                width: cell,
+                height: cell,
+              );
         if (piece.isPrism) {
-          prisms.add((rect, slot));
+          prisms.add((
+            Rect.fromCenter(
+              center: rect.center,
+              width: cell * k,
+              height: cell * k,
+            ),
+            slot,
+          ));
         } else {
           cells.add(
             AtlasCell(
               rect,
               piece.color!,
               BlockSkin.variantFor(o.row, o.col, slot + 1),
+              scale: k,
             ),
           );
         }

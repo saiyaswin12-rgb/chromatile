@@ -8,6 +8,7 @@ import '../core/engine/resolution_result.dart';
 import '../core/model/board_state.dart';
 import '../core/model/tray.dart';
 import '../debug/scene_harness.dart';
+import '../services/haptics_service.dart';
 import '../theme/skins/candy_glass.dart';
 import '../theme/skins/skin_atlas.dart';
 import 'board/board_component.dart';
@@ -15,6 +16,10 @@ import 'drag_controller.dart';
 import 'drag_layer.dart';
 import 'game_layout.dart';
 import 'tray/tray_component.dart';
+import 'vfx/event_player.dart';
+import 'vfx/event_timeline.dart';
+import 'vfx/particles.dart';
+import 'vfx/vfx_layer.dart';
 import 'vfx/sky/sky_component.dart';
 
 /// The Classic game (BUILD_PLAN §8.4, P3.1): holds the immutable
@@ -31,15 +36,34 @@ class ChromatileGame extends FlameGame {
     GameEngine? engine,
     int best = 0,
     GameState? initial,
+    HapticsService? haptics,
   }) : engine = engine ?? GameEngine(),
+       haptics = haptics ?? HapticsService(),
+       particles = ParticleSystem(seed: seed),
        _seed = seed {
     _state = initial ?? this.engine.newGame(seed: seed, best: best);
+    drag
+      ..onPickup = (() => this.haptics.play(HapticKind.selection))
+      ..isDropLocked = (() => player.isLocked);
   }
 
   final GameEngine engine;
 
   /// Drag and drop of tray pieces (S15).
   late final DragController drag = DragController(this);
+
+  /// §4.8 haptics; the screen sets `enabled` from Settings.
+  final HapticsService haptics;
+
+  /// The one pooled particle system (§4.9).
+  final ParticleSystem particles;
+
+  /// Plays each move's VFX timeline (S16).
+  late final EventPlayer player = EventPlayer(
+    particles: particles,
+    layout: () => _layout,
+    haptics: haptics,
+  );
 
   int _seed;
   late GameState _state;
@@ -78,8 +102,14 @@ class ChromatileGame extends FlameGame {
     await add(SkyComponent());
     await add(BoardComponent());
     await add(TrayComponent());
+    await add(VfxLayer());
     await add(DragLayer());
     _prebake();
+    ParticleSystem.dot();
+    // The first tray pops in (a frozen scene shows it at rest).
+    if (!SceneClock.isFrozen) {
+      player.play(EventTimeline.deal(_state.tray.pieces.length));
+    }
     if (_layout != null && !_ready.isCompleted) _ready.complete();
   }
 
@@ -115,6 +145,7 @@ class ChromatileGame extends FlameGame {
     _results.add(result);
     if (result.accepted) {
       _state = next;
+      player.play(EventTimeline.build(result));
       _states.add(next);
     }
     return result;
@@ -126,6 +157,9 @@ class ChromatileGame extends FlameGame {
     _seed = seed ?? _seed + 1;
     _state = engine.newGame(seed: _seed, best: _state.best);
     engine.clearUndo();
+    player
+      ..clear()
+      ..play(EventTimeline.deal(_state.tray.pieces.length));
     _states.add(_state);
   }
 
@@ -133,10 +167,16 @@ class ChromatileGame extends FlameGame {
   /// still landing, otherwise the state's.
   BoardState get displayBoard => drag.boardOverride ?? _state.board;
 
+  /// Advances the drag and the effects by [dt] seconds (scene scripts call
+  /// it directly; frozen scenes don't advance by themselves).
+  void advance(double dt) {
+    drag.update(dt);
+    player.update(dt);
+  }
+
   @override
   void update(double dt) {
-    // A frozen scene is a still: its script advances the drag itself.
-    if (!SceneClock.isFrozen) drag.update(dt);
+    if (!SceneClock.isFrozen) advance(dt);
     super.update(dt);
   }
 

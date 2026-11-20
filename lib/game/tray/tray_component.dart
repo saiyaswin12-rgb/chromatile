@@ -51,6 +51,7 @@ class TrayComponent extends PositionComponent
       dpr: game.dpr,
       time: SceneClock.now(_elapsed),
       hidden: game.drag.hiddenSlot?.index,
+      slotScale: game.player.dealScale,
       bottomInset: l.trayInset,
     );
   }

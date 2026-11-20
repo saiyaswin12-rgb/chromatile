@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S15 — Drag & drop   **Phase:** P3   **Status:** done
-**Next action:** S16 (EventPlayer, placement squash, line clear VFX, particles): start ritual first.
+**Current session:** S16 — EventPlayer, placement squash, line clear VFX, particles   **Phase:** P3   **Status:** done
+**Next action:** S17 (HUD, score feedback, danger state, game over, basic results): start ritual first.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none (GATE-S13 passed 2026-11-14, D043)
@@ -22,7 +22,7 @@
 - ✅ S13 — Phase 2 visual review & look lock (P2.7 (completion) P2.9) 🚦 GATE-S13
 - ✅ S14 — Game wiring, board & tray components, game screen layout (P3.1)
 - ✅ S15 — Drag & drop (P3.2)
-- [ ] S16 — EventPlayer, placement squash, line clear VFX, particles (P3.3 P3.6)
+- ✅ S16 — EventPlayer, placement squash, line clear VFX, particles (P3.3 P3.6)
 - [ ] S17 — HUD, score feedback, danger state, game over, basic results (P3.4 P3.5)
 - [ ] S18 — Phase 3 review, profiling, automated play-test (P3.7 P3.8) 🚦 GATE-S18
 - [ ] S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX (P4.1 (part 1))
@@ -63,13 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S15: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅ · step 9 ✅
-- `lib/game/drag_controller.dart` (`DragController`, `DraggedPiece`, `DragPhase`; `touchForAnchor`), `lib/game/drag_layer.dart` (`DragLayer`), `TrayComponent` with `DragCallbacks`, `BoardComponent` drawing `game.displayBoard` + the preview with `previewOpacity`, `GameScreen` cancels a drag on app pause. Debug tap mode removed. D045.
-- Found and fixed: Flame 1.38 `DragUpdateEvent` "end" position overshoots by one frame's motion; the tray uses `canvasStartPosition` (a widget test drags with a real pointer and checks the exact landing cell).
-- Scene `drag_preview` (scripted drag of the greedy move; t = 0 → settled 600 ms) + motion strip `docs/screenshots/P3/strips/drag_preview_strip.png` (10–450 ms) reviewed: pickup, spring travel, ghost fade-in and the tide line preview all read. §9.3: Distinct. 4 · Hand-made 4 · Depth 4 · Harmony 5 · Readability 5 · Polish 4 · Spec 4.
-- **For S16:** hooks `game.drag.onPickup` (light haptic), `onPlaced(result)` (light haptic; the result feeds the `EventPlayer`), `onInvalidDrop`; the landing ends at `Motion.drop` (120 ms), when the squash should start; `displayBoard` shows the pre-move board while landing (the EventPlayer can take this over); tray deal pop-in is not done yet (new pieces appear at once).
-- End ritual: `flutter analyze` 0 issues; `flutter test` 352 passed, 1 skipped (§7, S45).
-
+S16: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
+- `lib/game/vfx/`: `event_timeline.dart` (`EventTimeline.build(ResolutionResult)` / `.deal(n)`, pure cue lists on one clock from the drop), `event_player.dart` (`EventPlayer`: plays several timelines at once, fires shards/sparks and haptics, answers squash / deal scale / shake / board effects, `isLocked` per §8.4), `particles.dart` (`ParticleSystem`, 400 pooled in typed arrays, oldest replaced, `peak`), `beams.dart` (`LineBeam`), `shake.dart` (`ScreenShake`), `vfx_layer.dart`; `lib/services/haptics_service.dart` (`HapticsService`, `enabled`). `ChromatileGame.advance(dt)` drives drag + player (scene scripts call it). D046.
+- Tests: `test/game/event_timeline_test.dart` (timeline start times vs spec, lock, squash keys, deal pop-in, haptics off, particle cap) + `line_clear` widget test. 362 tests pass, analyze clean.
+- Scene `line_clear` (`line_clear_t120`: preset board, ember mono dropped on (7, 7) → row 7 ember + column 7 tide) + strip `docs/screenshots/P3/strips/line_clear_strip.png` (0–450 ms, 50 ms) reviewed: outward 18 ms stagger from the drop corner, flash → scale/turn/fade, two colored beams, shards fall below the board, sparks fade by ~450 ms. §9.3: Distinct. 4 · Hand-made 4 · Depth 4 · Harmony 4 · Readability 4 · Polish 4 · Spec 4 (deuteranopia: tide/orchid known debt, unchanged).
+- **Particle budget:** peak **179 / 400** for the 15-cell 2-line clear (≈ 12 per cell); clears of ≳ 30 cells hit the cap and recycle the oldest particles (tested).
+- **For S17:** score count-up and HUD feedback still missing (the score jumps at once); hooks `game.results` / `game.states`; `onInvalidDrop` has no feedback yet (S17/S27); game over shows nothing yet.
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -104,10 +103,10 @@ S15: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 ### Phase 3 — Playable Classic (with real visuals)
 - [x] P3.1 `ChromatileGame` (Flame) wiring the engine to `BoardComponent` and `TrayComponent`.
 - [x] P3.2 `DragController`: finger offset, spring follow, snap preview with ghost cells, preview of the …
-- [ ] P3.3 `EventPlayer`: plays `ResolutionResult` events on a timeline, plus place squash and line clear …
+- [x] P3.3 `EventPlayer`: plays `ResolutionResult` events on a timeline, plus place squash and line clear …
 - [ ] P3.4 HUD: score count-up with fixed-width digits, best score, floating score text, best-score chase …
 - [ ] P3.5 Danger state (§4.5) and the game over sequence plus a basic results screen (§4.6).
-- [ ] P3.6 Pooled particle system within the budget (§4.9).
+- [x] P3.6 Pooled particle system within the budget (§4.9).
 - [ ] P3.7 Scenes: `drag_preview`, `line_clear_t120`, `danger_state`, `game_over_results`. Run the §9 …
 - [ ] P3.8 A profile build on the emulator: report frame times.
 ### Phase 4 — Color Alchemy Mechanics & VFX
@@ -181,3 +180,4 @@ S15: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-14 | S13 — P2.7 P2.9 | Steps 1–9 ✅. Competitor grid (19 original mocks): board alone read as dark-neon, so the screen was composed with the walnut workbench and gold score (look_midgame) → distinct; full score table, spec-fidelity list, Android check (2 layout bugs fixed), Phase 2 report, provisional reference set. Auto decision D042. USER_ACTIONS: GATE-S13 opened. Stopped at the gate. |
 | 2026-11-14 | S14 — P3.1 | GATE-S13 passed (user: "yes you can start"); look locked (D043). Steps 1–8 ✅. ChromatileGame with engine wiring and result/state streams, Board and Tray components on shared renderers, GameScreenLayout (§6.2 regions, safe area, left-handed), game screen with HUD overlay and hidden power-up row, Riverpod session/settings/best providers, debug tap-to-place, `game_screen_layout` scenes captured and reviewed. Auto decision D044. No new USER_ACTIONS items. Next: S15. |
 | 2026-11-14 | S15 — P3.2 | Steps 1–9 ✅. DragController (pickup, critically damped spring, finger offset, snap with hysteresis, engine preview with 60 ms ghost fade, drop + landing, arc return, multi-touch, off-screen, app pause, small screens), DragLayer, debug taps removed; Flame drag-update offset bug found by a real-gesture test and worked around; `drag_preview` scene + motion strip reviewed. Auto decision D045. No new USER_ACTIONS items. Next: S16. |
+| 2026-11-20 | S16 — P3.3 P3.6 | Steps 1–7 ✅. EventTimeline (pure, one clock from the drop) + EventPlayer (concurrent timelines, §8.4 input lock), placement squash ripple, tray deal pop-in (elasticOut, 70 ms stagger), line clear (18 ms outward stagger, flash/scale/turn/fade, beams, shake by line count), pooled particles (400, shards + additive sparks, 2 draw calls), HapticsService; timeline tests; `line_clear_t120` + motion strip reviewed, all scores ≥ 4; peak 179/400 particles. Auto decision D046. No new USER_ACTIONS items. Next: S17. |

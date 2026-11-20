@@ -190,6 +190,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('line_clear at 120 ms: 2 lines leaving, shards flying', (
+    tester,
+  ) async {
+    phone(tester);
+    await pumpScene(tester, 'line_clear', t: const Duration(milliseconds: 120));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final game = tester
+        .state<ConsumerState<GameScreen>>(find.byType(GameScreen))
+        .ref
+        .read(chromatileGameProvider);
+    expect(game.state.turn, 1);
+    expect(game.player.active, 1);
+    expect(game.player.isLocked, isTrue);
+    expect(game.particles.count, greaterThan(50));
+    expect(game.particles.peak, lessThanOrEqualTo(400));
+    // S16 exit criterion: log the particle budget the whole clear uses.
+    for (var i = 0; i < 120; i++) {
+      game.advance(1 / 120);
+    }
+    expect(game.particles.peak, lessThanOrEqualTo(400));
+    // ignore: avoid_print
+    print('line_clear peak particles: ${game.particles.peak} / 400');
+    expect(game.state.board.cellAt(7, 0).isEmpty, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final id in const ['game_screen_layout', 'game_screen_left_handed']) {
     testWidgets('$id renders', (tester) async {
       phone(tester);

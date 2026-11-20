@@ -3,7 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/bot/bot_player.dart';
 import '../../core/engine/game_state.dart';
+import '../../core/model/board_state.dart';
+import '../../core/model/chroma_color.dart';
+import '../../core/model/piece.dart';
+import '../../core/model/piece_shape.dart';
+import '../../core/model/tray.dart';
 import '../../game/chromatile_game.dart';
+import '../../theme/motion.dart';
 import '../../ui/screens/game_screen.dart';
 import '../../ui/state/game_session.dart';
 import '../../ui/state/settings.dart';
@@ -19,10 +25,14 @@ class GameScreenLayoutScene extends StatelessWidget {
     this.moves = 18,
     this.leftHanded = false,
     this.script,
+    this.initial,
     super.key,
   });
 
   final int moves;
+
+  /// A preset start state instead of the bot run.
+  final GameState Function()? initial;
   final bool leftHanded;
 
   /// Runs once the game has loaded and laid out, before the capture (e.g.
@@ -43,11 +53,11 @@ class GameScreenLayoutScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = botRun(SceneHarness.seed, moves);
+    final start = initial?.call() ?? botRun(SceneHarness.seed, moves);
     return ProviderScope(
       overrides: [
         gameSeedProvider.overrideWithValue(SceneHarness.seed),
-        gameInitialStateProvider.overrideWithValue(initial),
+        gameInitialStateProvider.overrideWithValue(start),
         if (leftHanded) settingsProvider.overrideWith(_LeftHanded.new),
       ],
       child: Consumer(
@@ -99,5 +109,51 @@ void dragScript(ChromatileGame game, Duration t) {
     drag
       ..move(1, Offset.lerp(from, to, Curves.easeInOut.transform(k))!)
       ..update(step);
+  }
+}
+
+/// The `line_clear` preset (S16): an ember mono at (7, 7) completes row 7
+/// (7/8 ember) and column 7 (7/8 tide), a 2-line clear with two colored
+/// beams, among a few scattered blocks.
+GameState lineClearState() => GameState.start(
+  board: BoardState.fromAscii('''
+    TA.....T
+    T......T
+    ...O...T
+    ..OV...T
+    .......T
+    V....A.T
+    VV..AV.T
+    RRRRRRT.
+  '''),
+  tray: Tray(const [
+    Piece(PieceShape.mono, ChromaColor.ember),
+    Piece(PieceShape.o2, ChromaColor.verdant),
+    Piece(PieceShape.l4C, ChromaColor.amber),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 2140, best: 5600);
+
+/// Scene `line_clear` (§9.1 `line_clear_t120`, S16): the mono is dragged
+/// onto (7, 7) and dropped; the scene shows [t] after the landing ends,
+/// i.e. t ms into the line clear (shards, beams, shake), simulated in
+/// 1/120 s steps.
+void lineClearScript(ChromatileGame game, Duration t) {
+  final drag = game.drag;
+  final layout = game.layout;
+  if (layout == null) return;
+  final tray = layout.tray;
+  final from = Offset(tray.left + tray.width / 6, tray.center.dy);
+  drag
+    ..start(1, TraySlot.left, from)
+    ..move(1, drag.touchForAnchor(PieceShape.mono, 7, 7));
+  const step = 1 / 120;
+  for (var i = 0; i < 60; i++) {
+    drag.update(step);
+  }
+  drag.end(1);
+  final end = (Motion.drop + t).inMicroseconds / 1e6;
+  for (var s = 0.0; s < end - 1e-9; s += step) {
+    game.advance(step);
   }
 }

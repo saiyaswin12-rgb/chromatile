@@ -11,11 +11,27 @@ import 'block_skin.dart';
 /// color and variant (`BlockSkin.variantFor`).
 @immutable
 final class AtlasCell {
-  const AtlasCell(this.rect, this.color, this.variant);
+  const AtlasCell(
+    this.rect,
+    this.color,
+    this.variant, {
+    this.scale = 1,
+    this.rotation = 0,
+    this.opacity = 1,
+  });
 
   final Rect rect;
   final ChromaColor color;
   final int variant;
+
+  /// Scale about the cell's center (placement squash, clear pop).
+  final double scale;
+
+  /// Rotation about the cell's center, radians.
+  final double rotation;
+
+  /// 0–1 (clear fade).
+  final double opacity;
 }
 
 /// The pre-baked static layers of one skin at one cell size (BUILD_PLAN
@@ -108,20 +124,33 @@ final class SkinAtlas {
     if (cells.isEmpty) return;
     final transforms = <RSTransform>[];
     final rects = <Rect>[];
-    final pad = (_sprite - cellPx) / 2;
+    // Per-cell opacity goes through `colors` (modulate), only when needed.
+    final faded = cells.any((c) => c.opacity < 1);
+    final colors = faded
+        ? [
+            for (final c in cells)
+              Color.fromARGB(
+                (c.opacity.clamp(0.0, 1.0) * 255).round(),
+                255,
+                255,
+                255,
+              ),
+          ]
+        : null;
+    final half = _sprite / 2;
     for (final under in const [true, false]) {
       transforms.clear();
       rects.clear();
       for (final c in cells) {
-        final scale = c.rect.width / cellPx;
+        // The sprite's center is the cell's center (symmetric padding).
         transforms.add(
           RSTransform.fromComponents(
-            rotation: 0,
-            scale: scale,
-            anchorX: 0,
-            anchorY: 0,
-            translateX: c.rect.left - pad * scale,
-            translateY: c.rect.top - pad * scale,
+            rotation: c.rotation,
+            scale: c.rect.width / cellPx * c.scale,
+            anchorX: half,
+            anchorY: half,
+            translateX: c.rect.center.dx,
+            translateY: c.rect.center.dy,
           ),
         );
         rects.add(source(c.color, c.variant, under: under));
@@ -130,8 +159,8 @@ final class SkinAtlas {
         image,
         transforms,
         rects,
-        null,
-        null,
+        colors,
+        faded ? BlendMode.modulate : null,
         null,
         paint ?? (Paint()..filterQuality = FilterQuality.medium),
       );
