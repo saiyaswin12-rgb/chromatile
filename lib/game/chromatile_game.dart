@@ -26,6 +26,7 @@ import 'vfx/event_player.dart';
 import 'vfx/event_timeline.dart';
 import 'vfx/particles.dart';
 import 'vfx/vfx_layer.dart';
+import 'vfx/vfx_warm_up.dart';
 import 'vfx/sky/sky_component.dart';
 
 /// The Classic game (BUILD_PLAN §8.4, P3.1): holds the immutable
@@ -171,6 +172,7 @@ class ChromatileGame extends FlameGame {
     const skin = CandyGlass();
     SkinAtlasCache.instance.get(skin, (l.cell * _dpr).round());
     SkinAtlasCache.instance.get(skin, (l.trayCell * _dpr).round());
+    VfxWarmUp.run(l, _dpr);
   }
 
   /// Plays [slot] at ([row], [col]) (the piece's top-left); returns the

@@ -234,3 +234,39 @@ void _advance(ChromatileGame game, Duration t) {
     game.advance(step);
   }
 }
+
+/// The `drop_squash` preset: the tray's last piece (an `l4C`) over a
+/// sparse board; dropping it at (3, 3) clears nothing, so the cells squash
+/// and a new tray pops in.
+GameState dropState() => GameState.start(
+  board: BoardState.fromAscii('''
+    ........
+    ........
+    .....AA.
+    ........
+    ........
+    .TT.....
+    .TO.....
+    ........
+  '''),
+  tray: Tray(const [null, Piece(PieceShape.l4C, ChromaColor.verdant), null]),
+  seed: SceneHarness.seed,
+).copyWith(score: 860, best: 5600);
+
+/// Scene `drop_squash` (S18 feel strip, §4.1): the piece is dragged onto
+/// (3, 3), settles, and is released; the scene shows [t] after the release
+/// (0–120 ms landing, then the squash ripple and the deal pop-in).
+void dropScript(ChromatileGame game, Duration t) {
+  final drag = game.drag;
+  final layout = game.layout;
+  if (layout == null) return;
+  final tray = layout.tray;
+  drag
+    ..start(1, TraySlot.middle, Offset(tray.center.dx, tray.center.dy))
+    ..move(1, drag.touchForAnchor(PieceShape.l4C, 3, 3));
+  for (var i = 0; i < 60; i++) {
+    drag.update(1 / 120);
+  }
+  drag.end(1);
+  _advance(game, t);
+}

@@ -1,0 +1,154 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
+
+import '../../core/engine/game_engine.dart';
+import '../../core/engine/game_state.dart';
+import '../../core/model/board_state.dart';
+import '../../core/model/chroma_color.dart';
+import '../../core/model/piece.dart';
+import '../../core/model/piece_shape.dart';
+import '../../core/model/tray.dart';
+import '../../theme/tokens.dart';
+import '../board/board_renderer.dart';
+import '../game_layout.dart';
+import '../game_over_sequence.dart';
+import '../tray/workbench.dart';
+import 'event_player.dart';
+import 'event_timeline.dart';
+import 'float_text.dart';
+import 'particles.dart';
+
+/// Draws every effect once, off-screen, while the game loads (Â§4.9: "all
+/// shaders are precompiled"), so the first line clear, the first floating
+/// text of each size, NEW BEST and the game-over grey don't stall a visible
+/// frame. S18 measured 41â66 ms raster spikes on the first use of each on
+/// the web profile build (D048).
+abstract final class VfxWarmUp {
+  static bool _done = false;
+
+  /// Runs once per process, at the screen [layout] (atlas sizes match).
+  static void run(GameScreenLayout layout, double dpr) {
+    if (_done) return;
+    _done = true;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    // A real 2-line, purity-7 clear: clearing cells, flashes, the odd-cell
+    // flash, beams, shards, sparks and the "+N 7/8 7/8" text.
+    final state = GameState.start(
+      board: BoardState.fromAscii('''
+        .......T
+        .......T
+        .......T
+        .......T
+        .......T
+        .......T
+        .......T
+        RRRRRRT.
+      '''),
+      tray: Tray(const [Piece(PieceShape.mono, ChromaColor.ember), null, null]),
+      seed: 1,
+    );
+    final (_, result) = GameEngine().place(state, TraySlot.left, 7, 7);
+    final particles = ParticleSystem(capacity: 160);
+    final player = EventPlayer(particles: particles, layout: () => layout)
+      ..haptics.enabled = false
+      ..play(EventTimeline.build(result))
+      ..play(EventTimeline.newBest());
+    for (final t in const [0.13, 0.12, 0.08]) {
+      player.update(t);
+      canvas
+        ..save()
+        ..translate(layout.board.left, layout.board.top);
+      player.paintBoardEffects(canvas, layout.boardLayout, dpr);
+      canvas.restore();
+      particles.paint(canvas);
+      player.paintTexts(canvas);
+    }
+
+    // The board and tray paths the S18 bench found compiling on first use:
+    // squashing blocks (scaled atlas cells), gems, ice and stone, and the
+    // tray with a popping-in piece and the Prism Piece.
+    final board = BoardRenderer(layout.boardLayout);
+    canvas
+      ..save()
+      ..translate(layout.board.left, layout.board.top);
+    board.paint(
+      canvas,
+      BoardState.fromAscii('''
+        RA..ttIS
+        VT..ttsO
+        oo..RAVT
+        oo......
+        ........
+        ..rr..aa
+        ..rr..aa
+        TVOA.AV.
+      '''),
+      time: const Duration(milliseconds: 500),
+      dpr: dpr,
+      cellScale: (r, c) => 0.9,
+      danger: 0.5,
+    );
+    canvas.restore();
+    board.dispose();
+    final bench = WorkbenchRenderer();
+    canvas
+      ..save()
+      ..translate(layout.tray.left, layout.tray.top);
+    bench.paint(
+      canvas,
+      layout.tray.size,
+      pieces: const [
+        Piece(PieceShape.l4C, ChromaColor.ember),
+        Piece.prism(),
+        Piece(PieceShape.o2, ChromaColor.tide),
+      ],
+      cell: layout.trayCell,
+      dpr: dpr,
+      time: const Duration(milliseconds: 500),
+      slotScale: (slot) => slot == 0 ? 0.5 : 1,
+      bottomInset: layout.trayInset,
+    );
+    canvas.restore();
+    bench.dispose();
+
+    // The other score text sizes and NEW BEST on their own.
+    for (final size in ScoreTextSize.values) {
+      FloatText.paintScore(
+        canvas,
+        ScoreTextCue(
+          points: 1234567890,
+          start: Duration.zero,
+          row: 4,
+          col: 4,
+          color: ChromaColor.tide,
+          size: size,
+          tags: const [PurityTag(6, ChromaColor.verdant)],
+        ),
+        layout.board.center,
+        0.4,
+        screenWidth: layout.screen.width,
+      );
+    }
+    FloatText.paintNewBest(canvas, layout.board.center, 0.5);
+
+    // The game-over grey layer.
+    canvas
+      ..saveLayer(
+        layout.board,
+        Paint()
+          ..colorFilter = GameOverSequence.saturationFilter(
+            0.5,
+            brightness: 0.9,
+          ),
+      )
+      ..drawRect(layout.board, Paint()..color = Tokens.boardSlab)
+      ..restore();
+
+    final w = layout.screen.width.ceil().clamp(1, 1200);
+    final h = layout.screen.height.ceil().clamp(1, 2600);
+    recorder.endRecording().toImageSync(w, h).dispose();
+  }
+}

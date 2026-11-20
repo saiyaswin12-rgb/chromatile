@@ -12,6 +12,7 @@ import 'scene_ready.dart';
 import 'scenes/board_scenes.dart';
 import 'scenes/game_scenes.dart';
 import 'scenes/look_scenes.dart';
+import 'scenes/play_bench.dart';
 import 'scenes/skin_scenes.dart';
 import 'scenes/sky_bench.dart';
 import 'scenes/tokens_swatch.dart';
@@ -133,10 +134,15 @@ abstract final class SceneHarness {
       initial: gameOverState,
       script: (game) => gameOverScript(game, s.t),
     ),
+    'drop_squash': (context, s) => GameScreenLayoutScene(
+      initial: dropState,
+      script: (game) => dropScript(game, s.t),
+    ),
+    'play_bench': (context, s) => const PlayBenchScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
-  static const Set<String> liveScenes = {'sky_bench', 'vfx_bench'};
+  static const Set<String> liveScenes = {'sky_bench', 'vfx_bench', 'play_bench'};
 
   /// Async assets every scene needs before it can render its final frame
   /// (shaders, atlases). The host waits for all of them.
