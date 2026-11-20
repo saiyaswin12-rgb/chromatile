@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 
 import '../../debug/scene_harness.dart';
 import '../chromatile_game.dart';
+import '../game_over_sequence.dart';
 import 'board_renderer.dart';
 
 /// The board in the Flame game (BUILD_PLAN §6.2, P3.1): draws
@@ -52,9 +53,24 @@ class BoardComponent extends PositionComponent
         ..save()
         ..translate(shake.dx, shake.dy);
     }
+    // §4.6: the board greys out, then its blocks fall away (drawn by the
+    // VfxLayer once they leave).
+    final over = game.gameOver;
+    final grey = over.active && over.saturation < 1;
+    if (grey) {
+      canvas.saveLayer(
+        renderer.layout.bounds.inflate(BoardRenderer.haloMargin),
+        Paint()
+          ..colorFilter = GameOverSequence.saturationFilter(
+            over.saturation,
+            brightness: over.dim,
+          ),
+      );
+    }
     renderer.paint(
       canvas,
-      game.displayBoard,
+      over.remaining(game.displayBoard),
+      danger: game.dangerLevel,
       time: SceneClock.now(_elapsed),
       dpr: game.dpr,
       preview: game.drag.preview,
@@ -68,6 +84,7 @@ class BoardComponent extends PositionComponent
         glyphs: game.glyphs,
       ),
     );
+    if (grey) canvas.restore();
     if (shake != Offset.zero) canvas.restore();
   }
 

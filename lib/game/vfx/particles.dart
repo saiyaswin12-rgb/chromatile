@@ -5,7 +5,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import '../../core/gen/rng.dart';
+import '../../core/model/chroma_color.dart';
 import '../../theme/motion.dart';
+import '../../theme/tokens.dart';
 
 /// Particle kinds (BUILD_PLAN §4.2): glass shards (triangles that spin and
 /// fall, with an additive glow) and soft glow sparks (additive).
@@ -131,6 +133,44 @@ final class ParticleSystem {
         size: _rand(0.35, 0.6) * cell,
         life: _rand(0.35, 0.55),
         color: glow,
+        gravity: 0.2 * Motion.shardGravity,
+      );
+    }
+  }
+
+  /// The NEW BEST confetti glass burst (§4.5): [shards] glass shards in all
+  /// five chroma colors and gold, thrown up and out from [at], plus gold
+  /// sparks. Counts, speeds and lives are not spec values (D047).
+  void confetti(Offset at, double cell, {int shards = 42}) {
+    final colors = [
+      for (final c in ChromaColor.values) Tokens.swatch(c).base,
+      Tokens.gold,
+    ];
+    for (var k = 0; k < shards; k++) {
+      final a = _rand(-math.pi * 0.95, -math.pi * 0.05);
+      final speed = _rand(4, 12) * cell;
+      spawn(
+        ParticleKind.shard,
+        at: at + Offset(_rand(-1.2, 1.2) * cell, _rand(-0.2, 0.2) * cell),
+        velocity: Offset(math.cos(a) * speed, math.sin(a) * speed),
+        size: _rand(0.16, 0.3) * cell,
+        life: _rand(0.9, 1.4),
+        color: colors[k % colors.length],
+        gravity: 0.8 * Motion.shardGravity,
+        spin: _rand(-12, 12),
+        rotation: _rand(0, 2 * math.pi),
+      );
+    }
+    for (var k = 0; k < 10; k++) {
+      final a = _rand(-math.pi, 0);
+      final speed = _rand(1.5, 5) * cell;
+      spawn(
+        ParticleKind.spark,
+        at: at,
+        velocity: Offset(math.cos(a) * speed, math.sin(a) * speed),
+        size: _rand(0.5, 0.9) * cell,
+        life: _rand(0.5, 0.8),
+        color: Tokens.gold,
         gravity: 0.2 * Motion.shardGravity,
       );
     }

@@ -1,25 +1,33 @@
 import 'package:flutter/widgets.dart';
 
+import '../../game/score_ticker.dart';
 import '../kit/chroma_icon.dart';
 import '../kit/coin_counter.dart';
 import 'score_display.dart';
 
 /// The top HUD (BUILD_PLAN §6.2): pause on the left, the score with the
 /// best below it in the center, coins on the right. [leftHanded] mirrors
-/// it. The count-up, floating score and best chase arrive in S17; the
-/// pause menu in S30.
+/// it. The score follows [ticker] (the §4.5 count-up and digit ticks) and
+/// shows the best-score chase line against [runBest]. The pause menu
+/// arrives in S30.
 class GameHud extends StatelessWidget {
   const GameHud({
-    required this.score,
+    required this.ticker,
     required this.best,
+    this.runBest = 0,
     this.coins = 0,
     this.leftHanded = false,
     this.onPause,
     super.key,
   });
 
-  final int score;
+  final ScoreTicker ticker;
+
+  /// The best score shown under the score.
   final int best;
+
+  /// The best this run is chasing (the chase line's target).
+  final int runBest;
   final int coins;
   final bool leftHanded;
   final VoidCallback? onPause;
@@ -57,7 +65,18 @@ class GameHud extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.topCenter,
-          child: ScoreDisplay(score: score, best: best),
+          child: ListenableBuilder(
+            listenable: ticker,
+            builder: (context, _) {
+              final score = ticker.value;
+              return ScoreDisplay(
+                score: score,
+                best: score > best ? score : best,
+                digitScaleY: ticker.digitScaleY,
+                chase: ScoreDisplay.chaseFor(score, runBest),
+              );
+            },
+          ),
         ),
       ),
       coin,

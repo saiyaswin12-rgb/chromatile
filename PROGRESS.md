@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S16 — EventPlayer, placement squash, line clear VFX, particles   **Phase:** P3   **Status:** done
-**Next action:** S17 (HUD, score feedback, danger state, game over, basic results): start ritual first.
+**Current session:** S17 — HUD, score feedback, danger state, game over, basic results   **Phase:** P3   **Status:** done
+**Next action:** S18 (Phase 3 review, profiling, automated play-test; ends at GATE-S18): start ritual first.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none (GATE-S13 passed 2026-11-14, D043)
@@ -23,7 +23,7 @@
 - ✅ S14 — Game wiring, board & tray components, game screen layout (P3.1)
 - ✅ S15 — Drag & drop (P3.2)
 - ✅ S16 — EventPlayer, placement squash, line clear VFX, particles (P3.3 P3.6)
-- [ ] S17 — HUD, score feedback, danger state, game over, basic results (P3.4 P3.5)
+- ✅ S17 — HUD, score feedback, danger state, game over, basic results (P3.4 P3.5)
 - [ ] S18 — Phase 3 review, profiling, automated play-test (P3.7 P3.8) 🚦 GATE-S18
 - [ ] S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX (P4.1 (part 1))
 - [ ] S20 — Gem Burst & chain reactions (P4.1 (part 2))
@@ -63,12 +63,15 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S16: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
-- `lib/game/vfx/`: `event_timeline.dart` (`EventTimeline.build(ResolutionResult)` / `.deal(n)`, pure cue lists on one clock from the drop), `event_player.dart` (`EventPlayer`: plays several timelines at once, fires shards/sparks and haptics, answers squash / deal scale / shake / board effects, `isLocked` per §8.4), `particles.dart` (`ParticleSystem`, 400 pooled in typed arrays, oldest replaced, `peak`), `beams.dart` (`LineBeam`), `shake.dart` (`ScreenShake`), `vfx_layer.dart`; `lib/services/haptics_service.dart` (`HapticsService`, `enabled`). `ChromatileGame.advance(dt)` drives drag + player (scene scripts call it). D046.
-- Tests: `test/game/event_timeline_test.dart` (timeline start times vs spec, lock, squash keys, deal pop-in, haptics off, particle cap) + `line_clear` widget test. 362 tests pass, analyze clean.
-- Scene `line_clear` (`line_clear_t120`: preset board, ember mono dropped on (7, 7) → row 7 ember + column 7 tide) + strip `docs/screenshots/P3/strips/line_clear_strip.png` (0–450 ms, 50 ms) reviewed: outward 18 ms stagger from the drop corner, flash → scale/turn/fade, two colored beams, shards fall below the board, sparks fade by ~450 ms. §9.3: Distinct. 4 · Hand-made 4 · Depth 4 · Harmony 4 · Readability 4 · Polish 4 · Spec 4 (deuteranopia: tide/orchid known debt, unchanged).
-- **Particle budget:** peak **179 / 400** for the 15-cell 2-line clear (≈ 12 per cell); clears of ≳ 30 cells hit the cap and recycle the oldest particles (tested).
-- **For S17:** score count-up and HUD feedback still missing (the score jumps at once); hooks `game.results` / `game.states`; `onInvalidDrop` has no feedback yet (S17/S27); game over shows nothing yet.
+S17: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
+- HUD: `ScoreTicker` (`lib/game/score_ticker.dart`, count-up + digit ticks on the game clock), `GameHud(ticker:, best:, runBest:)`, `ScoreDisplay(digitScaleY:, chase:)` with the gold ghost line, `FixedDigitText.digitScaleY`.
+- Feedback: `EventTimeline` gained `texts` (`ScoreTextCue`, 3 sizes, `PurityTag`s), `oddCells` (`OddCellCue`, the purity-7 flash; the odd cell's clear waits 120 ms) and `EventTimeline.newBest()`; `FloatText` (`lib/game/vfx/float_text.dart`) paints them; `ParticleSystem.confetti`; `VfxLayer` draws falling blocks → particles → texts.
+- Danger: `ChromatileGame.isDanger`, `danger` (ValueNotifier, **S27 music-filter hook**), `dangerLevel` → `BoardRenderer.paint(danger:)`.
+- Game over: `GameOverSequence` (`lib/game/game_over_sequence.dart`: beat, desaturate, row-by-row fall, `cardRise` spring, `resultsScore`), `ResultsOverlay` + `ResultsCard` (`lib/ui/hud/results_card.dart`), `RunStats` (`lib/core/engine/run_stats.dart`, `game.stats`), Replay → `game.restart()`; Home disabled until S28/S29.
+- Best score: `sharedPreferencesProvider` + `BestScoreNotifier` (key `best_classic`), loaded in `main`. D047.
+- Tests: run_stats, score_ticker, game_over_sequence (+ danger rule), timeline score-feedback group, widget tests for both scenes, the **full Classic loop start → game over → Replay**, and best-score persistence. 378 pass, analyze clean.
+- Scenes `danger_state`, `game_over_results` (t = ms after the last drop; 0 = settled 3.2 s) + strip `docs/screenshots/P3/strips/game_over_results_strip.png` (100–2850 ms) reviewed; `line_clear_t120` recaptured with the floating text. Iteration 1 fixes: card centered between HUD and ledge (it crossed the brass strip), dark backdrop behind the floating text, desaturated board dimmed less. §9.3 — danger_state: 4·4·4·5·4·4·4 (pulse faint by spec, 8%); game_over_results: 4·4·4·4·5·4·4; line_clear_t120: 4·4·4·4·4·4·4.
+- **For S18:** the play-test should drive real drags (S15 helper `drag` in `test/ui/game_screen_test.dart`); Pause button has no action yet (S30); invalid drop has no sound yet (S27).
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -104,8 +107,8 @@ S16: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P3.1 `ChromatileGame` (Flame) wiring the engine to `BoardComponent` and `TrayComponent`.
 - [x] P3.2 `DragController`: finger offset, spring follow, snap preview with ghost cells, preview of the …
 - [x] P3.3 `EventPlayer`: plays `ResolutionResult` events on a timeline, plus place squash and line clear …
-- [ ] P3.4 HUD: score count-up with fixed-width digits, best score, floating score text, best-score chase …
-- [ ] P3.5 Danger state (§4.5) and the game over sequence plus a basic results screen (§4.6).
+- [x] P3.4 HUD: score count-up with fixed-width digits, best score, floating score text, best-score chase …
+- [x] P3.5 Danger state (§4.5) and the game over sequence plus a basic results screen (§4.6).
 - [x] P3.6 Pooled particle system within the budget (§4.9).
 - [ ] P3.7 Scenes: `drag_preview`, `line_clear_t120`, `danger_state`, `game_over_results`. Run the §9 …
 - [ ] P3.8 A profile build on the emulator: report frame times.
@@ -181,3 +184,4 @@ S16: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-14 | S14 — P3.1 | GATE-S13 passed (user: "yes you can start"); look locked (D043). Steps 1–8 ✅. ChromatileGame with engine wiring and result/state streams, Board and Tray components on shared renderers, GameScreenLayout (§6.2 regions, safe area, left-handed), game screen with HUD overlay and hidden power-up row, Riverpod session/settings/best providers, debug tap-to-place, `game_screen_layout` scenes captured and reviewed. Auto decision D044. No new USER_ACTIONS items. Next: S15. |
 | 2026-11-14 | S15 — P3.2 | Steps 1–9 ✅. DragController (pickup, critically damped spring, finger offset, snap with hysteresis, engine preview with 60 ms ghost fade, drop + landing, arc return, multi-touch, off-screen, app pause, small screens), DragLayer, debug taps removed; Flame drag-update offset bug found by a real-gesture test and worked around; `drag_preview` scene + motion strip reviewed. Auto decision D045. No new USER_ACTIONS items. Next: S16. |
 | 2026-11-20 | S16 — P3.3 P3.6 | Steps 1–7 ✅. EventTimeline (pure, one clock from the drop) + EventPlayer (concurrent timelines, §8.4 input lock), placement squash ripple, tray deal pop-in (elasticOut, 70 ms stagger), line clear (18 ms outward stagger, flash/scale/turn/fade, beams, shake by line count), pooled particles (400, shards + additive sparks, 2 draw calls), HapticsService; timeline tests; `line_clear_t120` + motion strip reviewed, all scores ≥ 4; peak 179/400 particles. Auto decision D046. No new USER_ACTIONS items. Next: S17. |
+| 2026-11-20 | S17 — P3.4 P3.5 | Steps 1–8 ✅. Score count-up with digit ticks (game clock), floating score text in 3 sizes with 6/8 and 7/8 tags and the odd-cell flash, best-score ghost line and once-per-run NEW BEST confetti, danger pulse (+ music hook), game-over sequence (desaturate, row-by-row fall, spring card), basic results card with RunStats and Replay, best score in shared_preferences; full start → game over → replay loop tested; `danger_state` and `game_over_results` + strip reviewed (1 fix iteration), all scores ≥ 4. Auto decision D047. No new USER_ACTIONS items. Next: S18. |

@@ -125,6 +125,14 @@ abstract final class SceneHarness {
       initial: lineClearState,
       script: (game) => lineClearScript(game, s.t),
     ),
+    'danger_state': (context, s) => GameScreenLayoutScene(
+      initial: dangerState,
+      script: (game) => dangerScript(game, s.t),
+    ),
+    'game_over_results': (context, s) => GameScreenLayoutScene(
+      initial: gameOverState,
+      script: (game) => gameOverScript(game, s.t),
+    ),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).

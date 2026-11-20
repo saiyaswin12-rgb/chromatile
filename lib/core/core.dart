@@ -12,6 +12,7 @@ export 'engine/game_state.dart';
 export 'engine/prism_meter.dart';
 export 'engine/prism_piece.dart';
 export 'engine/resolution_result.dart';
+export 'engine/run_stats.dart';
 export 'engine/score_calculator.dart';
 export 'engine/streak_tracker.dart';
 export 'gen/piece_generator.dart';

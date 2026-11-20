@@ -345,6 +345,8 @@ void main() {
       expect(ms(Motion.oddCellFlash), 120);
       expect(Motion.bestChaseWithin, 0.10);
       expect(ms(Motion.dangerPulse), 1200);
+      // §6.4 Results: "within 15% of the best score, say how close".
+      expect(Motion.resultsCloseWithin, 0.15);
     });
 
     test('§4.6 game over and §4.7 transitions', () {

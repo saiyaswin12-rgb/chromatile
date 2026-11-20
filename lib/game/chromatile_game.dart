@@ -1,20 +1,26 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../core/engine/game_engine.dart';
 import '../core/engine/game_state.dart';
 import '../core/engine/resolution_result.dart';
+import '../core/engine/run_stats.dart';
 import '../core/model/board_state.dart';
 import '../core/model/tray.dart';
 import '../debug/scene_harness.dart';
 import '../services/haptics_service.dart';
+import '../theme/motion.dart';
 import '../theme/skins/candy_glass.dart';
 import '../theme/skins/skin_atlas.dart';
 import 'board/board_component.dart';
 import 'drag_controller.dart';
 import 'drag_layer.dart';
 import 'game_layout.dart';
+import 'game_over_sequence.dart';
+import 'score_ticker.dart';
 import 'tray/tray_component.dart';
 import 'vfx/event_player.dart';
 import 'vfx/event_timeline.dart';
@@ -42,6 +48,10 @@ class ChromatileGame extends FlameGame {
        particles = ParticleSystem(seed: seed),
        _seed = seed {
     _state = initial ?? this.engine.newGame(seed: seed, best: best);
+    ticker = ScoreTicker(_state.score);
+    _runBest = _state.best;
+    _updateDanger();
+    if (_state.isOver) gameOver.start(_state.board);
     drag
       ..onPickup = (() => this.haptics.play(HapticKind.selection))
       ..isDropLocked = (() => player.isLocked);
@@ -64,6 +74,31 @@ class ChromatileGame extends FlameGame {
     layout: () => _layout,
     haptics: haptics,
   );
+
+  /// The HUD score's count-up (§4.5), on the game clock.
+  late final ScoreTicker ticker;
+
+  /// The run's counters for the results card (§6.4). Settable so a
+  /// resumed run (S31) and scenes can restore them.
+  RunStats stats = const RunStats();
+
+  /// The §4.6 game-over sequence and the results card's timing.
+  final GameOverSequence gameOver = GameOverSequence();
+
+  /// §4.5 danger state: fewer than 2 tray pieces fit (S27 filters the
+  /// music on it).
+  final ValueNotifier<bool> danger = ValueNotifier(false);
+
+  // The best score when the run started: passing it is the NEW BEST.
+  int _runBest = 0;
+  bool _newBestShown = false;
+  Duration _dangerTime = Duration.zero;
+
+  /// The best score this run has to beat.
+  int get runBest => _runBest;
+
+  /// True once this run has passed [runBest] (it then shows NEW BEST).
+  bool get isNewBest => _runBest > 0 && _state.score > _runBest;
 
   int _seed;
   late GameState _state;
@@ -145,7 +180,22 @@ class ChromatileGame extends FlameGame {
     _results.add(result);
     if (result.accepted) {
       _state = next;
-      player.play(EventTimeline.build(result));
+      stats = stats.add(result);
+      final timeline = EventTimeline.build(result);
+      player.play(timeline);
+      // The score counts up as the piece lands.
+      ticker.countTo(next.score, delay: Motion.drop);
+      if (!_newBestShown && isNewBest) {
+        _newBestShown = true;
+        player.play(EventTimeline.newBest());
+      }
+      _updateDanger();
+      if (result.isGameOver) {
+        final settle = timeline.lockUntil > Motion.drop
+            ? timeline.lockUntil
+            : Motion.drop;
+        gameOver.start(next.board, delay: settle);
+      }
       _states.add(next);
     }
     return result;
@@ -157,6 +207,12 @@ class ChromatileGame extends FlameGame {
     _seed = seed ?? _seed + 1;
     _state = engine.newGame(seed: _seed, best: _state.best);
     engine.clearUndo();
+    stats = const RunStats();
+    _runBest = _state.best;
+    _newBestShown = false;
+    ticker.jump(0);
+    gameOver.reset();
+    _updateDanger();
     player
       ..clear()
       ..play(EventTimeline.deal(_state.tray.pieces.length));
@@ -172,6 +228,38 @@ class ChromatileGame extends FlameGame {
   void advance(double dt) {
     drag.update(dt);
     player.update(dt);
+    ticker.update(dt);
+    gameOver.update(dt);
+    if (danger.value) {
+      _dangerTime += Duration(microseconds: (dt * 1e6).round());
+    }
+  }
+
+  /// §4.5 danger state for [state]: fewer than 2 tray pieces fit anywhere
+  /// (or, with a single piece left, that one doesn't: D047). Never during
+  /// game over, which has its own sequence.
+  static bool isDanger(GameState state) {
+    if (state.isOver) return false;
+    final pieces = state.tray.pieces;
+    final fits = pieces
+        .where((p) => GameEngine.fitsAnywhere(state.board, p.shape))
+        .length;
+    return fits < math.min(2, pieces.length);
+  }
+
+  void _updateDanger() {
+    final now = isDanger(_state);
+    if (now && !danger.value) _dangerTime = Duration.zero;
+    danger.value = now;
+  }
+
+  /// The danger pulse (0–1) for the empty wells: a raised cosine on the
+  /// `Motion.dangerPulse` cycle from the moment danger began; 0 when safe.
+  double get dangerLevel {
+    if (!danger.value) return 0;
+    final u =
+        _dangerTime.inMicroseconds / Motion.dangerPulse.inMicroseconds % 1;
+    return 0.5 - 0.5 * math.cos(2 * math.pi * u);
   }
 
   @override
@@ -184,6 +272,9 @@ class ChromatileGame extends FlameGame {
   void onRemove() {
     _results.close();
     _states.close();
+    danger.dispose();
+    ticker.dispose();
+    gameOver.dispose();
     super.onRemove();
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/engine/game_state.dart';
 import '../../game/chromatile_game.dart';
@@ -18,15 +19,25 @@ final gameInitialStateProvider = Provider<GameState?>(
   dependencies: const [],
 );
 
-/// The best Classic score. In memory for now: `shared_preferences` in S17,
-/// `SaveData` in S31.
-class BestScoreNotifier extends Notifier<int> {
-  @override
-  int build() => 0;
+/// The app's `SharedPreferences`, loaded before the app starts (`main`).
+/// Null in scenes and tests, where the best score stays in memory.
+final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
 
-  /// Raises the best to [score] if it is higher.
+/// The best Classic score, kept in `shared_preferences` (S17; it moves into
+/// `SaveData` in S31).
+class BestScoreNotifier extends Notifier<int> {
+  /// The preferences key.
+  static const String key = 'best_classic';
+
+  @override
+  int build() => ref.watch(sharedPreferencesProvider)?.getInt(key) ?? 0;
+
+  /// Raises the best to [score] if it is higher, and stores it.
   void submit(int score) {
-    if (score > state) state = score;
+    if (score <= state) return;
+    state = score;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs != null) unawaited(prefs.setInt(key, score));
   }
 }
 

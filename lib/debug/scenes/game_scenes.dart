@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/bot/bot_player.dart';
 import '../../core/engine/game_state.dart';
+import '../../core/engine/run_stats.dart';
 import '../../core/model/board_state.dart';
 import '../../core/model/chroma_color.dart';
 import '../../core/model/piece.dart';
@@ -153,6 +154,82 @@ void lineClearScript(ChromatileGame game, Duration t) {
   }
   drag.end(1);
   final end = (Motion.drop + t).inMicroseconds / 1e6;
+  for (var s = 0.0; s < end - 1e-9; s += step) {
+    game.advance(step);
+  }
+}
+
+/// A crowded board for the S17 scenes: no 3×3 hole and no run of 5 empty
+/// cells, so `o3` and `i5H` fit nowhere; `i3H` fits only in row 2.
+const String _crowdedBoard = '''
+  RRAV.TOO
+  T.RRAV.O
+  OOT...AV
+  VAR.TT.R
+  .ROOAV..
+  AVT.RR.O
+  TT.OAVVA
+  ROAV.TRR
+''';
+
+/// Scene `danger_state` (§9.1, §4.5): only one of the three tray pieces
+/// fits, so the empty wells pulse in `danger`; the score is in the last
+/// 10% before the best, so the gold chase line shows.
+GameState dangerState() => GameState.start(
+  board: BoardState.fromAscii(_crowdedBoard),
+  tray: Tray(const [
+    Piece(PieceShape.o3, ChromaColor.orchid),
+    Piece(PieceShape.i5H, ChromaColor.amber),
+    Piece(PieceShape.i3H, ChromaColor.tide),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 5390, best: 5600);
+
+/// Advances [game] to [t] into the danger pulse (t = 0: its peak, 600 ms).
+void dangerScript(ChromatileGame game, Duration t) {
+  if (t == Duration.zero) t = Motion.dangerPulse ~/ 2;
+  _advance(game, t);
+}
+
+/// The `game_over_results` preset: placing the mono at (3, 6) clears
+/// nothing and leaves `o3` and `i5H`, which fit nowhere: the run ends at
+/// 5,288, 312 short of the 5,600 best.
+GameState gameOverState() => GameState.start(
+  board: BoardState.fromAscii(_crowdedBoard),
+  tray: Tray(const [
+    Piece(PieceShape.o3, ChromaColor.orchid),
+    Piece(PieceShape.i5H, ChromaColor.amber),
+    Piece(PieceShape.mono, ChromaColor.verdant),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 5287, best: 5600);
+
+/// When the results card has settled (risen and counted up) after the
+/// last drop.
+const Duration settledResultsTime = Duration(milliseconds: 3200);
+
+/// Scene `game_over_results` (§9.1, §4.6): a run's stats, the last move,
+/// then the game-over sequence [t] after that drop (t = 0: the settled
+/// results card).
+void gameOverScript(ChromatileGame game, Duration t) {
+  if (t == Duration.zero) t = settledResultsTime;
+  game
+    ..stats = const RunStats(
+      placements: 86,
+      lines: 41,
+      prismLines: 2,
+      nearMisses: 6,
+      gemsFused: 4,
+      gemsBurst: 3,
+      bestStreak: 5,
+    )
+    ..place(TraySlot.right, 3, 6);
+  _advance(game, t);
+}
+
+void _advance(ChromatileGame game, Duration t) {
+  const step = 1 / 120;
+  final end = t.inMicroseconds / 1e6;
   for (var s = 0.0; s < end - 1e-9; s += step) {
     game.advance(step);
   }

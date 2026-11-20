@@ -1,11 +1,13 @@
 import 'package:chromatile/core/bot/bot_player.dart';
 import 'package:chromatile/core/engine/game_engine.dart';
+import 'package:chromatile/core/engine/run_stats.dart';
 import 'package:chromatile/core/model/tray.dart';
 import 'package:chromatile/debug/scene_harness.dart';
 import 'package:chromatile/game/chromatile_game.dart';
 import 'package:chromatile/game/drag_controller.dart';
 import 'package:chromatile/game/game_layout.dart';
 import 'package:chromatile/ui/hud/game_hud.dart';
+import 'package:chromatile/ui/hud/results_card.dart';
 import 'package:chromatile/ui/hud/score_display.dart';
 import 'package:chromatile/ui/kit/chroma_icon.dart';
 import 'package:chromatile/ui/kit/coin_counter.dart';
@@ -15,6 +17,7 @@ import 'package:chromatile/ui/state/settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_sensors.dart';
 import 'real_fonts.dart';
@@ -62,6 +65,7 @@ Future<ChromatileGame> pumpGame(
 void main() {
   setUpAll(loadRealFonts);
   tearDown(() => SceneClock.freeze(null));
+  group('S17: HUD, danger, game over, results', s17Tests);
 
   void phone(WidgetTester tester) {
     fakeSensors(tester);
@@ -138,7 +142,11 @@ void main() {
     );
     expect(game.state, expected, reason: 'landed exactly on the target');
     expect(game.drag.phase, DragPhase.idle);
-    // The HUD follows the session.
+    // The HUD counts up to the session's score (§4.5).
+    for (var i = 0; i < 60; i++) {
+      game.advance(1 / 60);
+    }
+    await tester.pump();
     final score = tester.widget<ScoreDisplay>(find.byType(ScoreDisplay));
     expect(score.score, game.state.score);
   });
@@ -236,4 +244,132 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+}
+
+void s17Tests() {
+  void phone(WidgetTester tester) {
+    fakeSensors(tester);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  ChromatileGame gameOf(WidgetTester tester) => tester
+      .state<ConsumerState<GameScreen>>(find.byType(GameScreen))
+      .ref
+      .read(chromatileGameProvider);
+
+  testWidgets('danger_state: the wells pulse and the chase line shows', (
+    tester,
+  ) async {
+    phone(tester);
+    await pumpScene(tester, 'danger_state');
+    await settle(tester);
+    final game = gameOf(tester);
+    expect(game.danger.value, isTrue);
+    expect(game.dangerLevel, closeTo(1, 0.01)); // the pulse's peak
+    final score = tester.widget<ScoreDisplay>(find.byType(ScoreDisplay));
+    expect(score.chase, closeTo((5390 - 5040) / 560, 1e-9));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('game_over_results: the card, then Replay starts a new run', (
+    tester,
+  ) async {
+    phone(tester);
+    await pumpScene(tester, 'game_over_results');
+    await settle(tester);
+    final game = gameOf(tester);
+    expect(game.state.isOver, isTrue);
+    expect(game.state.score, 5288);
+    expect(game.gameOver.resultsShown, isTrue);
+    expect(find.byType(ResultsCard), findsOneWidget);
+    expect(find.text('312 short of your best'), findsOneWidget);
+    expect(find.text('OUT OF MOVES'), findsOneWidget);
+    expect(find.text('41'), findsOneWidget); // lines
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Replay'));
+    await tester.pump();
+    expect(game.state.turn, 0);
+    expect(game.state.isOver, isFalse);
+    expect(game.state.best, 5600);
+    expect(game.gameOver.active, isFalse);
+    expect(game.ticker.value, 0);
+    expect(game.stats, const RunStats());
+    expect(find.byType(ResultsCard), findsNothing);
+  });
+
+  testWidgets('a full Classic loop: start → game over → replay', (
+    tester,
+  ) async {
+    phone(tester);
+    final game = await pumpGame(tester);
+    // Fill the board fast: always the first legal spot of the first piece.
+    var moves = 0;
+    while (!game.state.isOver && moves < 400) {
+      final s = game.state;
+      var placed = false;
+      for (final slot in s.tray.occupiedSlots) {
+        final shape = s.tray[slot]!.shape;
+        for (var r = 0; r < 8 && !placed; r++) {
+          for (var c = 0; c < 8 && !placed; c++) {
+            if (GameEngine.canPlace(s.board, shape, r, c)) {
+              placed = game.place(slot, r, c).accepted;
+            }
+          }
+        }
+        if (placed) break;
+      }
+      expect(placed, isTrue);
+      moves++;
+      for (var i = 0; i < 40; i++) {
+        game.advance(1 / 60);
+      }
+    }
+    expect(game.state.isOver, isTrue);
+    expect(game.stats.placements, moves);
+    // The sequence runs to the results card; the best is kept.
+    for (var i = 0; i < 300; i++) {
+      game.advance(1 / 60);
+    }
+    await tester.pump();
+    expect(find.byType(ResultsCard), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(GameScreen)),
+    );
+    expect(container.read(bestScoreProvider), game.state.score);
+    await tester.tap(find.text('Replay'));
+    await tester.pump();
+    expect(game.state.turn, 0);
+    expect(find.byType(ResultsCard), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('the best score persists in shared_preferences', () async {
+    SharedPreferences.setMockInitialValues({BestScoreNotifier.key: 900});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(bestScoreProvider), 900);
+    container.read(bestScoreProvider.notifier).submit(1200);
+    expect(prefs.getInt(BestScoreNotifier.key), 1200);
+    container.read(bestScoreProvider.notifier).submit(100);
+    expect(container.read(bestScoreProvider), 1200);
+    // A new session reads it back.
+    final next = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(next.dispose);
+    expect(next.read(bestScoreProvider), 1200);
+  });
 }

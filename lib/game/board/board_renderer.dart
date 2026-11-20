@@ -55,9 +55,11 @@ final class BoardRenderer {
     bool glyphs = false,
     double Function(int row, int col)? cellScale,
     void Function(Canvas canvas)? overBlocks,
+    double danger = 0,
   }) {
     _paintBase(canvas, dpr);
     _paintRim(canvas, rimIntensity);
+    if (danger > 0) _paintDanger(canvas, board, danger);
 
     final s = layout.cell;
     final blocks = <AtlasCell>[];
@@ -277,6 +279,23 @@ final class BoardRenderer {
           const [0, 0.5, 1],
         ),
     );
+  }
+
+  // §4.5 danger state: the empty wells glow `danger` at up to
+  // `Tokens.dangerWellAlpha`, scaled by [level] (0–1, the pulse).
+  void _paintDanger(Canvas canvas, BoardState board, double level) {
+    final paint = Paint()
+      ..color = Tokens.danger.withValues(alpha: Tokens.dangerWellAlpha * level);
+    final radius = Radius.circular(Tokens.cellRadius * layout.cell);
+    for (var r = 0; r < GameConfig.boardSize; r++) {
+      for (var c = 0; c < GameConfig.boardSize; c++) {
+        if (!board.cellAt(r, c).isEmpty) continue;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(layout.cellRect(r, c), radius),
+          paint,
+        );
+      }
+    }
   }
 
   void _paintPreview(Canvas canvas, BoardPreview p, Duration time) {

@@ -58,6 +58,63 @@ final class HapticCue {
   final HapticKind kind;
 }
 
+/// The size class of a floating score text (§4.5: "bigger events use
+/// bigger text, 3 sizes").
+enum ScoreTextSize { small, medium, large }
+
+/// A purity callout tag beside the score text (§4.5): a cleared line of
+/// purity 6 or 7, shown as "6/8" / "7/8" in its dominant color.
+@immutable
+final class PurityTag {
+  const PurityTag(this.purity, this.color);
+  final int purity;
+  final ChromaColor? color;
+}
+
+/// Floating score text (§4.5): "+[points]" rising 60 px and fading over
+/// 700 ms from the drop center ([row], [col]) in the clear's dominant
+/// [color] (null: `textHigh`), with the purity [tags].
+@immutable
+final class ScoreTextCue {
+  const ScoreTextCue({
+    required this.points,
+    required this.start,
+    required this.row,
+    required this.col,
+    required this.color,
+    required this.size,
+    this.tags = const [],
+  });
+  final int points;
+  final Duration start;
+  final int row;
+  final int col;
+  final ChromaColor? color;
+  final ScoreTextSize size;
+  final List<PurityTag> tags;
+}
+
+/// The one odd cell of a purity-7 line flashing `textHigh` for
+/// `Motion.oddCellFlash` before it clears (§4.5).
+@immutable
+final class OddCellCue {
+  const OddCellCue(this.row, this.col, this.start);
+  final int row;
+  final int col;
+  final Duration start;
+}
+
+/// The run passed its best score (§4.5): a confetti glass burst and
+/// "NEW BEST", once per run.
+@immutable
+final class NewBestCue {
+  const NewBestCue(this.start);
+  final Duration start;
+
+  /// How long the "NEW BEST" lettering stays (not a spec value, D047).
+  static const Duration length = Duration(milliseconds: 1500);
+}
+
 /// A dealt piece popping into tray slot [slot] (§4.1).
 @immutable
 final class DealCue {
@@ -85,6 +142,9 @@ final class EventTimeline {
     this.shakes = const [],
     this.haptics = const [],
     this.deals = const [],
+    this.texts = const [],
+    this.oddCells = const [],
+    this.newBest = const [],
     this.lockUntil = Duration.zero,
     this.end = Duration.zero,
   });
@@ -103,16 +163,29 @@ final class EventTimeline {
     final cleared = <(int, int)>{};
     final clears = <ClearCue>[];
     final beams = <BeamCue>[];
+    final oddCells = <OddCellCue>[];
     for (final e in result.eventsOf<LinesCleared>()) {
+      // §4.5: in a purity-7 line the one cell off the dominant color
+      // flashes first and clears only after its flash.
+      final odd = <(int, int)>{};
+      for (final line in e.lines.where((l) => l.purity == 7)) {
+        final cells = line.cells.toSet();
+        for (final c in e.cells) {
+          if (cells.contains((c.row, c.col)) &&
+              c.before.color != line.dominantColor &&
+              odd.add((c.row, c.col))) {
+            oddCells.add(OddCellCue(c.row, c.col, land));
+          }
+        }
+      }
       for (final c in e.cells) {
         cleared.add((c.row, c.col));
-        clears.add(
-          ClearCue(
-            c,
-            after(land, Motion.clearStagger, dist(c.row, c.col)),
-            c.before.color,
-          ),
-        );
+        var start = after(land, Motion.clearStagger, dist(c.row, c.col));
+        if (odd.contains((c.row, c.col)) &&
+            start < land + Motion.oddCellFlash) {
+          start = land + Motion.oddCellFlash;
+        }
+        clears.add(ClearCue(c, start, c.before.color));
       }
       for (final line in e.lines) {
         beams.add(
@@ -168,6 +241,24 @@ final class EventTimeline {
           DealCue(i, land + Motion.dealStagger * i),
     ];
 
+    final texts = <ScoreTextCue>[
+      if (clears.isNotEmpty && result.points > 0)
+        ScoreTextCue(
+          points: result.points,
+          start: land,
+          row: center.$1,
+          col: center.$2,
+          color: dominantOf(result.lines),
+          size: sizeFor(result),
+          tags: [
+            for (final l in result.lines.toList()
+              ..sort((a, b) => b.purity.compareTo(a.purity)))
+              if (l.purity == 6 || l.purity == 7)
+                PurityTag(l.purity, l.dominantColor),
+          ],
+        ),
+    ];
+
     // §8.4: input (dropping) is locked only during hitstop and clear
     // animations of 200 ms or more (pickup stays free).
     final clearEnd = clears.isEmpty
@@ -198,6 +289,9 @@ final class EventTimeline {
     for (final d in deals) {
       extend(d.start + Motion.dealPop);
     }
+    for (final t in texts) {
+      extend(t.start + Motion.floatFade);
+    }
 
     return EventTimeline(
       squashes: squashes,
@@ -206,6 +300,8 @@ final class EventTimeline {
       shakes: shakes,
       haptics: haptics..sort((a, b) => a.start.compareTo(b.start)),
       deals: deals,
+      texts: texts,
+      oddCells: oddCells,
       lockUntil: lockUntil,
       end: end,
     );
@@ -220,6 +316,39 @@ final class EventTimeline {
       deals: deals,
       end: deals.isEmpty ? Duration.zero : deals.last.start + Motion.dealPop,
     );
+  }
+
+  /// The run passing its best score at [start] (§4.5).
+  factory EventTimeline.newBest({Duration start = Motion.drop}) =>
+      EventTimeline(
+        newBest: [NewBestCue(start)],
+        end: start + NewBestCue.length,
+      );
+
+  /// The clear's dominant color: the lines' dominant colors weighted by
+  /// purity (ties: enum order); null when no line has one.
+  static ChromaColor? dominantOf(List<ClearedLine> lines) {
+    final weight = <ChromaColor, int>{};
+    for (final l in lines) {
+      final c = l.dominantColor;
+      if (c != null) weight[c] = (weight[c] ?? 0) + l.purity;
+    }
+    ChromaColor? best;
+    for (final c in ChromaColor.values) {
+      final w = weight[c] ?? 0;
+      if (w > 0 && (best == null || w > weight[best]!)) best = c;
+    }
+    return best;
+  }
+
+  /// §4.5 three sizes: large for a Prism line, a Gem Burst or 3+ lines;
+  /// medium for 2 lines; small otherwise (the thresholds are D047).
+  static ScoreTextSize sizeFor(ResolutionResult result) {
+    final lines = result.linesCleared;
+    if (result.prismLines > 0 || result.gemsBurst > 0 || lines >= 3) {
+      return ScoreTextSize.large;
+    }
+    return lines == 2 ? ScoreTextSize.medium : ScoreTextSize.small;
   }
 
   /// The placed cell nearest the placement's mean (ties: first in order):
@@ -245,6 +374,9 @@ final class EventTimeline {
   final List<ShakeCue> shakes;
   final List<HapticCue> haptics;
   final List<DealCue> deals;
+  final List<ScoreTextCue> texts;
+  final List<OddCellCue> oddCells;
+  final List<NewBestCue> newBest;
 
   /// Drops are held until this time (zero: never locked).
   final Duration lockUntil;

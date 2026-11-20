@@ -1,0 +1,210 @@
+import 'dart:math' as math;
+
+import 'package:flutter/animation.dart' show Curves;
+import 'package:flutter/painting.dart';
+
+import '../../theme/motion.dart';
+import '../../theme/tokens.dart';
+import '../../theme/typography.dart';
+import 'event_timeline.dart';
+
+/// Paints the floating feedback text of BUILD_PLAN §4.5 on the game canvas
+/// (so it shares the effects clock): the "+240" score text with its purity
+/// tags, and the "NEW BEST" lettering. Text layouts are cached.
+abstract final class FloatText {
+  /// The 3 score text sizes, dp (§4.5 says "3 sizes"; values are D047).
+  static const Map<ScoreTextSize, double> sizes = {
+    ScoreTextSize.small: 22,
+    ScoreTextSize.medium: 28,
+    ScoreTextSize.large: 36,
+  };
+
+  static final Map<String, TextPainter> _cache = {};
+
+  static TextPainter _painter(String text, TextStyle style) {
+    final key =
+        '$text|${style.fontFamily}|${style.fontSize}|${style.color?.toARGB32()}';
+    final cached = _cache[key];
+    if (cached != null) return cached;
+    if (_cache.length > 48) {
+      for (final p in _cache.values) {
+        p.dispose();
+      }
+      _cache.clear();
+    }
+    return _cache[key] = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+  }
+
+  static String format(int n) {
+    final s = n.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) out.write(',');
+      out.write(s[i]);
+    }
+    return out.toString();
+  }
+
+  static List<Shadow> _shadows(Color glow) => [
+    Shadow(color: Tokens.bgDeep.withValues(alpha: 0.85), blurRadius: 8),
+    Shadow(color: glow.withValues(alpha: 0.45), blurRadius: 18),
+  ];
+
+  static double _secs(Duration d) => d.inMicroseconds / 1e6;
+
+  /// Paints [cue] [t] seconds after its start, centered above [anchor]
+  /// (screen coordinates) and kept inside [screenWidth].
+  static void paintScore(
+    Canvas canvas,
+    ScoreTextCue cue,
+    Offset anchor,
+    double t, {
+    required double screenWidth,
+  }) {
+    final total = _secs(Motion.floatFade);
+    if (t < 0 || t >= total) return;
+    final u = t / total;
+    final rise = Motion.floatRise * Curves.easeOutCubic.transform(u);
+    final alpha = u < 0.45
+        ? 1.0
+        : 1 - Curves.easeIn.transform((u - 0.45) / 0.55);
+    final pop = t < 0.12
+        ? 0.7 + 0.3 * Curves.easeOutBack.transform(t / 0.12)
+        : 1.0;
+
+    final color = cue.color;
+    final glow = color == null ? Tokens.textHigh : Tokens.swatch(color).glow;
+    final main = _painter(
+      '+${format(cue.points)}',
+      Typography.callout.copyWith(
+        fontSize: sizes[cue.size],
+        color: glow,
+        shadows: _shadows(glow),
+      ),
+    );
+    final tags = [
+      for (final tag in cue.tags)
+        (
+          _painter(
+            '${tag.purity}/8',
+            Typography.displaySemi.copyWith(
+              fontSize: 12,
+              color: tag.color == null
+                  ? Tokens.textHigh
+                  : Tokens.swatch(tag.color!).light,
+            ),
+          ),
+          tag.color == null ? Tokens.textMid : Tokens.swatch(tag.color!).glow,
+        ),
+    ];
+    const gap = 6.0;
+    const padX = 6.0;
+    const padY = 3.0;
+    var width = main.width;
+    for (final (p, _) in tags) {
+      width += gap + p.width + 2 * padX;
+    }
+    final half = width / 2 + 8;
+    final cx = anchor.dx.clamp(half, math.max(half, screenWidth - half))
+        .toDouble();
+    final center = Offset(cx, anchor.dy - rise);
+
+    canvas
+      ..saveLayer(
+        Rect.fromCenter(
+          center: center,
+          width: width + 80,
+          height: main.height + 80,
+        ),
+        Paint()..color = Color.fromRGBO(255, 255, 255, alpha),
+      )
+      ..translate(center.dx, center.dy)
+      ..scale(pop)
+      // A soft dark backdrop keeps the text readable over bright blocks.
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: width + 20,
+            height: main.height * 0.9,
+          ),
+          Radius.circular(main.height / 2),
+        ),
+        Paint()
+          ..color = Tokens.bgDeep.withValues(alpha: 0.55)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+      );
+    var x = -width / 2;
+    main.paint(canvas, Offset(x, -main.height / 2));
+    x += main.width;
+    for (final (p, edge) in tags) {
+      x += gap;
+      final pill = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          x,
+          -p.height / 2 - padY,
+          p.width + 2 * padX,
+          p.height + 2 * padY,
+        ),
+        Radius.circular(p.height / 2 + padY),
+      );
+      canvas
+        ..drawRRect(
+          pill,
+          Paint()..color = Tokens.bgDeep.withValues(alpha: 0.72),
+        )
+        ..drawRRect(
+          pill,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..color = edge,
+        );
+      p.paint(canvas, Offset(x + padX, -p.height / 2));
+      x += p.width + 2 * padX;
+    }
+    canvas.restore();
+  }
+
+  /// Paints "NEW BEST" [t] seconds after its start, centered at [center]:
+  /// a gold glass pop (0.6 → 1, `easeOutBack`, 260 ms), a hold, then a
+  /// fade over the last 400 ms while it drifts up 12 dp (D047).
+  static void paintNewBest(Canvas canvas, Offset center, double t) {
+    final total = _secs(NewBestCue.length);
+    if (t < 0 || t >= total) return;
+    final pop = t < 0.26
+        ? 0.6 + 0.4 * Curves.easeOutBack.transform(t / 0.26)
+        : 1.0;
+    final fade = t > total - 0.4 ? (total - t) / 0.4 : 1.0;
+    final drift = 12 * Curves.easeOut.transform(t / total);
+    final p = _painter(
+      'NEW BEST',
+      Typography.callout.copyWith(
+        fontSize: 30,
+        color: Tokens.gold,
+        letterSpacing: 1.5,
+        shadows: [
+          Shadow(color: Tokens.bgDeep.withValues(alpha: 0.9), blurRadius: 10),
+          Shadow(
+            color: Tokens.lampWarm.withValues(alpha: 0.65),
+            blurRadius: 22,
+          ),
+        ],
+      ),
+    );
+    final c = center - Offset(0, drift);
+    canvas
+      ..saveLayer(
+        Rect.fromCenter(center: c, width: p.width + 120, height: p.height + 90),
+        Paint()..color = Color.fromRGBO(255, 255, 255, fade.clamp(0, 1)),
+      )
+      ..translate(c.dx, c.dy)
+      ..scale(pop);
+    p.paint(canvas, Offset(-p.width / 2, -p.height / 2));
+    canvas.restore();
+  }
+}

@@ -15,6 +15,7 @@ import '../board/board_layout.dart';
 import '../game_layout.dart';
 import 'beams.dart';
 import 'event_timeline.dart';
+import 'float_text.dart';
 import 'particles.dart';
 import 'shake.dart';
 
@@ -85,6 +86,36 @@ final class EventPlayer {
       final rect = l.boardLayout.cellRect(c.cell.row, c.cell.col);
       final (shard, glow) = _colors(c);
       particles.burstCell(board + rect.center, cell, shard, glow);
+    }
+    for (final b in p.timeline.newBest) {
+      if (due(b.start)) particles.confetti(newBestCenter(l), cell);
+    }
+  }
+
+  /// Where "NEW BEST" and its confetti appear: centered just below the
+  /// HUD score (screen coordinates).
+  static Offset newBestCenter(GameScreenLayout l) =>
+      Offset(l.hud.center.dx, l.hud.bottom + 18);
+
+  /// Paints the floating score texts and "NEW BEST" (screen coordinates,
+  /// above the particles).
+  void paintTexts(Canvas canvas) {
+    final l = layout();
+    if (l == null || _active.isEmpty) return;
+    for (final p in _active) {
+      for (final cue in p.timeline.texts) {
+        final rect = l.boardLayout.cellRect(cue.row, cue.col);
+        FloatText.paintScore(
+          canvas,
+          cue,
+          l.board.topLeft + rect.center - Offset(0, l.cell * 0.4),
+          _secs(p.t - cue.start),
+          screenWidth: l.screen.width,
+        );
+      }
+      for (final b in p.timeline.newBest) {
+        FloatText.paintNewBest(canvas, newBestCenter(l), _secs(p.t - b.start));
+      }
     }
   }
 
@@ -212,6 +243,36 @@ final class EventPlayer {
       SkinAtlasCache.instance
           .get(const CandyGlass(), (board.cell * dpr).round(), glyphs: glyphs)
           .draw(canvas, cells);
+    }
+    // §4.5: the odd cell of a purity-7 line flashes `textHigh` first.
+    final odd = _secs(Motion.oddCellFlash);
+    for (final p in _active) {
+      for (final o in p.timeline.oddCells) {
+        final u = _secs(p.t - o.start) / odd;
+        if (u < 0 || u >= 1) continue;
+        final rect = board.cellRect(o.row, o.col);
+        final k = math.sin(math.pi * u);
+        canvas
+          ..drawRRect(
+            RRect.fromRectAndRadius(
+              rect.inflate(board.cell * 0.08 * k),
+              Radius.circular(Tokens.cellRadius * board.cell),
+            ),
+            Paint()
+              ..color = Tokens.textHigh.withValues(alpha: 0.35 * k)
+              ..maskFilter = MaskFilter.blur(
+                BlurStyle.normal,
+                board.cell * 0.18,
+              ),
+          )
+          ..drawRRect(
+            RRect.fromRectAndRadius(
+              rect,
+              Radius.circular(Tokens.cellRadius * board.cell),
+            ),
+            Paint()..color = Tokens.textHigh.withValues(alpha: 0.85 * k),
+          );
+      }
     }
     for (final (rect, color, k) in flashes) {
       final c = Color.lerp(Tokens.swatch(color).light, Tokens.textHigh, 0.5)!;

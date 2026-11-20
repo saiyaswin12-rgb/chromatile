@@ -124,6 +124,77 @@ void main() {
     });
   });
 
+  group('score feedback (§4.5)', () {
+    GameState rowOf(String row7) => stateOf(
+      '${'........' * 7}$row7',
+      left: piece(PieceShape.mono, ChromaColor.ember),
+      middle: piece(PieceShape.o2, ChromaColor.tide),
+    );
+
+    test('purity 7: "7/8" tag, and the odd cell flashes before it clears', () {
+      final (_, result) = play(rowOf('RRRRRRT.'), 7, 7);
+      expect(result.lines.single.purity, 7);
+      final t = EventTimeline.build(result);
+      final text = t.texts.single;
+      expect(text.points, result.points);
+      expect(text.start, ms(120));
+      expect((text.row, text.col), (7, 7));
+      expect(text.color, ChromaColor.ember);
+      expect(text.size, ScoreTextSize.small);
+      expect(
+        text.tags.map((g) => (g.purity, g.color)),
+        [(7, ChromaColor.ember)],
+      );
+      // The tide cell at (7, 6) flashes for 120 ms from landing, then
+      // clears (its stagger slot would have been 138 ms).
+      expect(t.oddCells.map((o) => (o.row, o.col, o.start)), [
+        (7, 6, ms(120)),
+      ]);
+      final starts = {
+        for (final c in t.clears) (c.cell.row, c.cell.col): c.start,
+      };
+      expect(starts[(7, 6)], ms(120 + 120));
+      expect(starts[(7, 5)], ms(120 + 18 * 2));
+      expect(t.end, greaterThanOrEqualTo(text.start + Motion.floatFade));
+    });
+
+    test('purity 6: a "6/8" tag but no flash; 5 or less: no tag', () {
+      final (_, six) = play(rowOf('RRRRRTT.'), 7, 7);
+      final t6 = EventTimeline.build(six);
+      expect(t6.texts.single.tags.single.purity, 6);
+      expect(t6.oddCells, isEmpty);
+      final (_, five) = play(rowOf('RRRRTTA.'), 7, 7);
+      expect(EventTimeline.build(five).texts.single.tags, isEmpty);
+    });
+
+    test('3 sizes: 1 line small, 2 lines medium, a Prism line large', () {
+      final s = stateOf(
+        twoLines,
+        left: piece(PieceShape.mono, ChromaColor.ember),
+        middle: piece(PieceShape.o2, ChromaColor.tide),
+      );
+      final (_, two) = play(s, 7, 7);
+      expect(EventTimeline.build(two).texts.single.size, ScoreTextSize.medium);
+      final (_, prism) = play(rowOf('RRRRRRR.'), 7, 7);
+      expect(prism.prismLines, 1);
+      final tp = EventTimeline.build(prism).texts.single;
+      expect(tp.size, ScoreTextSize.large);
+      expect(tp.tags, isEmpty);
+    });
+
+    test('no score text without a clear; NEW BEST runs 1.5 s', () {
+      final s = stateOf(
+        '........' * 8,
+        left: piece(PieceShape.o2, ChromaColor.amber),
+      );
+      final (_, result) = play(s, 3, 3);
+      expect(EventTimeline.build(result).texts, isEmpty);
+      final nb = EventTimeline.newBest();
+      expect(nb.newBest.single.start, ms(120));
+      expect(nb.end, ms(120 + 1500));
+    });
+  });
+
   group('EventPlayer', () {
     EventPlayer playerFor(RecordingHaptics h, ParticleSystem p) => EventPlayer(
       particles: p,

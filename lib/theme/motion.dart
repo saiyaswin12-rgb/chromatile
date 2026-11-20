@@ -176,6 +176,9 @@ abstract final class Motion {
   /// Danger state pulse cycle.
   static const Duration dangerPulse = Duration(milliseconds: 1200);
 
+  /// §6.4 Results: within this fraction below the best, say how close.
+  static const double resultsCloseWithin = 0.15;
+
   // ── §4.6 Game over ──────────────────────────────────────────────────────
   static const Duration gameOverDesaturate = Duration(milliseconds: 600);
   static const Duration gameOverFallStagger = Duration(milliseconds: 40);

@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'debug/scene_harness.dart';
 import 'theme/tokens.dart';
 import 'theme/typography.dart';
 import 'ui/kit/app_scroll_behavior.dart';
 import 'ui/screens/game_screen.dart';
+import 'ui/state/game_session.dart';
 
 /// Root widget.
 ///
@@ -15,20 +17,31 @@ import 'ui/screens/game_screen.dart';
 /// Otherwise the Classic [GameScreen] (S14). Home and navigation replace
 /// this direct start in S28/S29.
 class ChromatileApp extends StatelessWidget {
-  const ChromatileApp({super.key, this.scene});
+  const ChromatileApp({super.key, this.scene, this.prefs});
 
   /// The scene to show; [ChromatileApp.fromEnvironment] reads it from the
   /// URL or the dart-defines.
   final SceneRequest? scene;
 
+  /// The stored preferences (best score); scenes never use them, so their
+  /// captures don't depend on what was played before.
+  final SharedPreferences? prefs;
+
   /// The app with the scene requested by the environment, if any.
-  factory ChromatileApp.fromEnvironment({Key? key}) =>
-      ChromatileApp(key: key, scene: SceneRequest.resolve());
+  factory ChromatileApp.fromEnvironment({
+    Key? key,
+    SharedPreferences? prefs,
+  }) => ChromatileApp(key: key, scene: SceneRequest.resolve(), prefs: prefs);
 
   @override
   Widget build(BuildContext context) {
     final request = scene;
+    final store = prefs;
     return ProviderScope(
+      overrides: [
+        if (request == null && store != null)
+          sharedPreferencesProvider.overrideWithValue(store),
+      ],
       child: WidgetsApp(
         title: 'Chromatile',
         color: Tokens.bgDeep,

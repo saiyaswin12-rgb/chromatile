@@ -4,11 +4,19 @@ import 'package:flame/components.dart';
 
 import '../chromatile_game.dart';
 
-/// Draws the pooled particles (shards and sparks) in screen coordinates,
-/// above the board and the tray and below the dragged piece.
+/// Draws, in screen coordinates above the board and the tray and below the
+/// dragged piece: the game-over falling blocks, the pooled particles
+/// (shards, sparks, confetti) and the floating texts (score, NEW BEST).
 class VfxLayer extends Component with HasGameReference<ChromatileGame> {
   VfxLayer() : super(priority: 50);
 
   @override
-  void render(Canvas canvas) => game.particles.paint(canvas);
+  void render(Canvas canvas) {
+    final l = game.layout;
+    if (l != null) {
+      game.gameOver.paintFalling(canvas, l, game.dpr, glyphs: game.glyphs);
+    }
+    game.particles.paint(canvas);
+    game.player.paintTexts(canvas);
+  }
 }

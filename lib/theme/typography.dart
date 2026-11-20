@@ -88,10 +88,19 @@ abstract final class Typography {
 /// digit of [style] (BUILD_PLAN §3.8), so a counting number never jitters.
 /// Other characters (separators, signs) keep their natural width.
 class FixedDigitText extends StatelessWidget {
-  const FixedDigitText(this.text, {required this.style, super.key});
+  const FixedDigitText(
+    this.text, {
+    required this.style,
+    this.digitScaleY,
+    super.key,
+  });
 
   final String text;
   final TextStyle style;
+
+  /// The vertical scale of the digit `fromRight` places from the right (0 =
+  /// the last digit), e.g. a counting score's tick (§4.5). Null: 1.
+  final double Function(int fromRight)? digitScaleY;
 
   /// The widest digit's advance for [style] in [direction].
   static double digitWidth(
@@ -123,24 +132,39 @@ class FixedDigitText extends StatelessWidget {
       scaler: scaler,
       direction: Directionality.maybeOf(context) ?? TextDirection.ltr,
     );
+    final units = text.codeUnits;
+    var digitsLeft = units.where(_isDigit).length;
+    Widget digit(int unit) {
+      final fromRight = --digitsLeft;
+      final child = Text(
+        String.fromCharCode(unit),
+        style: style,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        softWrap: false,
+      );
+      final sy = digitScaleY?.call(fromRight) ?? 1;
+      return SizedBox(
+        width: width,
+        child: sy == 1
+            ? child
+            : Transform(
+                alignment: Alignment.bottomCenter,
+                transform: Matrix4.diagonal3Values(1, sy, 1),
+                child: child,
+              ),
+      );
+    }
+
     return Semantics(
       label: text,
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final unit in text.codeUnits)
+          for (final unit in units)
             if (_isDigit(unit))
-              SizedBox(
-                width: width,
-                child: Text(
-                  String.fromCharCode(unit),
-                  style: style,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  softWrap: false,
-                ),
-              )
+              digit(unit)
             else
               Text(
                 String.fromCharCode(unit),
