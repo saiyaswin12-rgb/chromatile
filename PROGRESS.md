@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX   **Phase:** P4   **Status:** done
-**Next action:** S20 — Gem Burst & chain reactions (start ritual first).
+**Current session:** S20 — Gem Burst & chain reactions   **Phase:** P4   **Status:** done
+**Next action:** S21 — Prism Meter, Prism Piece flow, Pristine (start ritual first).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -26,7 +26,7 @@
 - ✅ S17 — HUD, score feedback, danger state, game over, basic results (P3.4 P3.5)
 - ✅ S18 — Phase 3 review, profiling, automated play-test (P3.7 P3.8) 🚦 GATE-S18
 - ✅ S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX (P4.1 (part 1))
-- [ ] S20 — Gem Burst & chain reactions (P4.1 (part 2))
+- ✅ S20 — Gem Burst & chain reactions (P4.1 (part 2))
 - [ ] S21 — Prism Meter, Prism Piece flow, Pristine (P4.2 P4.4)
 - [ ] S22 — Streak system visuals (P4.3)
 - [ ] S23 — Balancing re-run & tuning proposal (P4.5)
@@ -63,14 +63,16 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S19: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
-- Step 1: FEEDBACK #2 (GATE-S18 passed, no notes) processed, nothing to fix (D049); the S18 play-test report listed no open fixes (the first-placement hitch stays with S24).
-- Step 2: `lib/game/vfx/hitstop.dart` (nested, capped at `Motion.hitstopCap` 180 ms, µs-exact). `EventPlayer.update` stops each timeline exactly at a `HitstopCue` and returns the game time that passed; `ChromatileGame.advance` feeds that to the ticker and the game-over sequence (drag, sky, particles stay on real time). Cue firing is now `[from, to)`. A freeze locks drops.
-- Step 3: Gem Fusion (`FusionCue`, `EventPlayer.gemScale` → `BoardRenderer.gemScale`, flash + ring, `ParticleSystem.fusionSparks`).
-- Step 4: Prism Clear (70 ms hitstop, `SpectralBeam` drawn above the particles via `EventPlayer.paintOverParticles`, rainbow shards, sky tint through `SkyComponent.params`, "PRISM ×4" via `FloatText.paintPrism`, heavy haptic). `VfxWarmUp` draws both effects at load.
-- Step 5: `test/game/alchemy_vfx_test.dart` (14 tests; 392 total).
-- Step 6: scenes `gem_fusion_t140`, `prism_clear_t150` + strips in `docs/screenshots/P4/`; all scores ≥ 4 (prism needed 3 iterations); table in `docs/reports/P4.md`. D050.
-- **For S20:** Gem Burst gets a `HitstopCue` per wave (`Motion.burstHitstopFor(depth)`); nesting/cap are already in `Hitstop`. Burst clears still use the S16 placeholder (`ClearCue.wave`). Draw new big light effects above the particles (`paintOverParticles`) or they wash out. Add the burst effect to `VfxWarmUp`.
+S20: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
+- Start ritual: no new FEEDBACK; analyze 0, 392 tests green.
+- Step 1: `shaders/ripple.frag` (center, radius, strength, time per ripple ×4, chromatic aberration) as a post-process: `GameLayer` (`lib/game/vfx/ripple.dart`) wraps sky, board, tray and effects (the dragged piece stays above). Impeller: `ImageFilter.shader` on a saveLayer; web: exact `toImageSync` path for frozen scenes only, light+fringe overlay in live play (CanvasKit readback cost 8–44 ms/frame). No OpenGLES y-flip (found upside down on the emulator).
+- Step 2: `BurstCue`: per-wave hitstop 90 + 30/depth ≤ 180 ms, crystal kept until its wave then swell+flash+shards, 4 beams from the crystal's edges (200 ms, above the particles), ripple to 1.5 board widths over 450 ms at 0.025, 3 px aberration over 250 ms.
+- Step 3: waves 120 ms apart; `BurstCue.pitchSemitones` = 2 × (depth − 1) for S27.
+- Step 4: `gem_burst` preset/scene (scripted depth-3 chain orchid → verdant → tide) + live `chain_bench`.
+- Step 5: `test/game/gem_burst_test.dart` (12) + 1 ScoreTicker test; 405 total. Fixed a latent S17 bug: `ScoreTicker` notified during Flame's `update(0)` inside the GameWidget build.
+- Step 6: `gem_burst_t200` + strip reviewed, 3 iterations, all scores ≥ 4; Android capture matches. D051.
+- Step 7: web profile chain: 6/1017 frames over 16.6 ms, all first-use (chains 3–8: 0); emulator raster avg 42 ms (overhead-bound; filter ≈ +19 ms there) → UA-002 (optional real phone).
+- **For S21:** draw new light effects above the particles (`paintOverParticles`) and add them to `VfxWarmUp`. The burst center (`BurstCue` + `gemRectAt`) is the Meter spark source for "the burst Gem". First-use hitches of the first chain after load go to S24 with the S18 first-placement hitch. A heavy saveLayer over the whole screen costs ~19 ms on the emulator; keep new full-screen passes out of steady state.
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -112,7 +114,7 @@ S19: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P3.7 Scenes: `drag_preview`, `line_clear_t120`, `danger_state`, `game_over_results`. Run the §9 …
 - [x] P3.8 A profile build on the emulator: report frame times.
 ### Phase 4 — Color Alchemy Mechanics & VFX
-- [ ] P4.1 Gem Fusion VFX, Prism Clear (with hitstop, spectral beam and sky tint), and Gem Burst (with …
+- [x] P4.1 Gem Fusion VFX, Prism Clear (with hitstop, spectral beam and sky tint), and Gem Burst (with …
 - [ ] P4.2 Prism Meter UI (the 3 facet arc), the spark flight, and Prism Piece arrival and placement.
 - [ ] P4.3 Streak: combo badge, rim intensity, `rim_fire.frag` at streak 4 or more, and the streak-break …
 - [ ] P4.4 Pristine sequence.
@@ -186,3 +188,4 @@ S19: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-20 | S17 — P3.4 P3.5 | Steps 1–8 ✅. Score count-up with digit ticks (game clock), floating score text in 3 sizes with 6/8 and 7/8 tags and the odd-cell flash, best-score ghost line and once-per-run NEW BEST confetti, danger pulse (+ music hook), game-over sequence (desaturate, row-by-row fall, spring card), basic results card with RunStats and Replay, best score in shared_preferences; full start → game over → replay loop tested; `danger_state` and `game_over_results` + strip reviewed (1 fix iteration), all scores ≥ 4. Auto decision D047. No new USER_ACTIONS items. Next: S18. |
 | 2026-11-20 | S18 — P3.7 P3.8 | Steps 1–8 ✅. P3 scenes + 4 feel strips recaptured and scored (all ≥ 4); real-gesture play-test 20/20 runs (589 drags on target, replays equal); frame profile on emulator (overhead-dominated) and web profile (1/692 frames over budget after the new VfxWarmUp; first-placement hitch → S24); P3_playtest.md and P3.md written; debug APK + web build for the user. Auto decision D048. USER_ACTIONS: GATE-S18 opened. Stopped at the gate. |
 | 2026-11-20 | S19 — P4.1 (part 1) | Steps 1–7 ✅. GATE-S18 feedback processed (no change, D049). Hitstop (nested, capped, game time only), Gem Fusion VFX (slide, flash, 0.8→1.08→1.0 pop, glow ring), Prism Clear VFX (70 ms freeze, spectral beam splitting into 5 bands above the particles, rainbow shards, sky tint, PRISM ×4), warm-up extended; 14 new tests; `gem_fusion_t140` and `prism_clear_t150` + strips reviewed, all scores ≥ 4 (prism: 3 iterations). Auto decision D050. No new USER_ACTIONS items. Next: S20. |
+| 2026-11-20 | S20 — P4.1 (part 2) | Steps 1–8 ✅. `ripple.frag` post-process (`GameLayer`: Impeller image filter on Android; web exact for frozen scenes, overlay live), Gem Burst waves with per-wave hitstop, crystal swell/shatter, 4 beams, ripple, chromatic aberration, chain timing + stored pitch; depth-3 `gem_burst` scene and live `chain_bench`; 13 new tests (405); ScoreTicker build-time notify bug fixed; `gem_burst_t200` + strip reviewed (3 iterations, all ≥ 4), Android capture matches; web chain 6/1017 frames over budget (first use only). Auto decision D051. USER_ACTIONS: UA-002 (optional real-phone chain bench). Next: S21. |

@@ -27,6 +27,7 @@ import 'tray/tray_component.dart';
 import 'vfx/event_player.dart';
 import 'vfx/event_timeline.dart';
 import 'vfx/particles.dart';
+import 'vfx/ripple.dart';
 import 'vfx/vfx_layer.dart';
 import 'vfx/vfx_warm_up.dart';
 import 'vfx/sky/sky_component.dart';
@@ -115,6 +116,9 @@ class ChromatileGame extends FlameGame {
   final _states = StreamController<GameState>.broadcast(sync: true);
   final Completer<void> _ready = Completer<void>();
 
+  /// Sky, board, tray and effects (everything but the dragged piece).
+  late final GameLayer gameLayer;
+
   /// The current state.
   GameState get state => _state;
 
@@ -137,10 +141,18 @@ class ChromatileGame extends FlameGame {
   @override
   Future<void> onLoad() async {
     await Future.wait([for (final load in SceneHarness.preloads) load()]);
-    await add(SkyComponent());
-    await add(BoardComponent());
-    await add(TrayComponent());
-    await add(VfxLayer());
+    // The game layer goes through the Gem Burst ripple post-process (§4.3);
+    // the dragged piece stays above it, undistorted.
+    await add(
+      gameLayer = GameLayer(
+        children: [
+          SkyComponent(),
+          BoardComponent(),
+          TrayComponent(),
+          VfxLayer(),
+        ],
+      ),
+    );
     await add(DragLayer());
     _prebake();
     ParticleSystem.dot();
@@ -158,7 +170,7 @@ class ChromatileGame extends FlameGame {
     _layout = layout;
     _dpr = dpr;
     if (changed) {
-      for (final c in children.whereType<GameLayoutListener>()) {
+      for (final c in descendants().whereType<GameLayoutListener>()) {
         c.onLayout();
       }
       if (isLoaded) _prebake();
@@ -212,14 +224,19 @@ class ChromatileGame extends FlameGame {
 
   /// Starts a new Classic run, keeping the best score.
   void restart({int? seed}) {
-    drag.cancel(instant: true);
     _seed = seed ?? _seed + 1;
-    _state = engine.newGame(seed: _seed, best: _state.best);
+    restartFrom(engine.newGame(seed: _seed, best: _state.best));
+  }
+
+  /// Starts over from [initial] (a new run, or a preset: benchmarks).
+  void restartFrom(GameState initial) {
+    drag.cancel(instant: true);
+    _state = initial;
     engine.clearUndo();
     stats = const RunStats();
     _runBest = _state.best;
     _newBestShown = false;
-    ticker.jump(0);
+    ticker.jump(_state.score);
     gameOver.reset();
     _updateDanger();
     player
@@ -246,7 +263,7 @@ class ChromatileGame extends FlameGame {
     if (danger.value) {
       _dangerTime += Duration(microseconds: (dt * 1e6).round());
     }
-    _sky ??= children.whereType<SkyComponent>().firstOrNull;
+    _sky ??= descendants().whereType<SkyComponent>().firstOrNull;
     final sky = _sky;
     if (sky != null) {
       final (color, strength) = player.skyTint;
@@ -288,7 +305,9 @@ class ChromatileGame extends FlameGame {
 
   @override
   void update(double dt) {
-    if (!SceneClock.isFrozen) advance(dt);
+    // Flame also calls update(0) from the GameWidget's build: advancing
+    // nothing must not notify the HUD then (S20 fix).
+    if (!SceneClock.isFrozen && dt > 0) advance(dt);
     super.update(dt);
   }
 

@@ -135,6 +135,16 @@ abstract final class Motion {
   static const double burstAberration = 3;
   static const Duration burstAberrationDecay = Duration(milliseconds: 250);
 
+  /// Gem Burst details §4.3 leaves open (not spec values, D051): the
+  /// bursting crystal swells and fades out over [burstPop]; the 4 beams
+  /// reach the board's edges in the first [burstBeamReach] of their
+  /// `burstBeams` and fade over the rest; the ripple's ring half-width is
+  /// [burstRippleWidthBoards] board widths.
+  static const Duration burstPop = Duration(milliseconds: 150);
+  static const double burstPopScale = 1.35;
+  static const double burstBeamReach = 0.55;
+  static const double burstRippleWidthBoards = 0.09;
+
   /// Each chain wave is delayed and its sfx pitched up.
   static const Duration chainWaveDelay = Duration(milliseconds: 120);
   static const int chainPitchSemitones = 2;

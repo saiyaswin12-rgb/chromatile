@@ -52,5 +52,17 @@ void main() {
       expect(t.value, 0);
       expect(notified, 1);
     });
+
+    test('update(0) mid count-up notifies no one (Flame calls it in build)', () {
+      final t = ScoreTicker(95)..countTo(105);
+      run(t, 5); // counting, digits ticking
+      var notified = 0;
+      t
+        ..addListener(() => notified++)
+        ..update(0);
+      expect(notified, 0);
+      t.update(0.001);
+      expect(notified, 1);
+    });
   });
 }

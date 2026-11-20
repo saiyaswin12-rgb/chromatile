@@ -51,8 +51,12 @@ final class ScoreTicker extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Advances the count by [dt] seconds.
+  /// Advances the count by [dt] seconds. No time passing changes nothing
+  /// and notifies no one: Flame calls `update(0)` from inside the
+  /// GameWidget's build, where a notification would rebuild the HUD during
+  /// a build (S20 fix).
   void update(double dt) {
+    if (dt <= 0) return;
     final step = Duration(microseconds: (dt * 1e6).round());
     _clock += step;
     var changed = false;

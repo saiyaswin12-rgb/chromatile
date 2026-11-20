@@ -19,6 +19,7 @@ import 'float_text.dart';
 import 'gem_renderer.dart';
 import 'hitstop.dart';
 import 'particles.dart';
+import 'ripple.dart';
 import 'shake.dart';
 
 /// Plays [EventTimeline]s (BUILD_PLAN §8.4, P3.3): several can run at once
@@ -146,6 +147,16 @@ final class EventPlayer {
         board + rect.center,
         cell,
         Tokens.swatch(f.color).glow,
+      );
+    }
+    for (final b in p.timeline.bursts) {
+      if (!due(b.start)) continue;
+      final rect = l.boardLayout.gemRectAt(b.row, b.col);
+      particles.fusionSparks(
+        board + rect.center,
+        cell * 1.25,
+        Tokens.swatch(b.color).glow,
+        count: 12,
       );
     }
     for (final b in p.timeline.newBest) {
@@ -316,6 +327,51 @@ final class EventPlayer {
     return (color, strength);
   }
 
+  /// The Gem Burst distortion now (§4.3), for the post-process: each
+  /// burst's ripple, its radius growing to `Motion.burstRippleRadiusBoards`
+  /// board widths (`easeOutCubic`) over `Motion.burstRipple`; and the
+  /// chromatic aberration of the latest burst, `Motion.burstAberration` px
+  /// decaying linearly over `Motion.burstAberrationDecay`. Null when
+  /// nothing distorts. A burst still in its freeze-frame shows nothing yet.
+  Distortion? get distortion {
+    final l = layout();
+    if (l == null || _active.isEmpty) return null;
+    final ripples = <Ripple>[];
+    var aberration = 0.0;
+    var aberrationCenter = Offset.zero;
+    var latest = -1.0;
+    final ripple = _secs(Motion.burstRipple);
+    final decay = _secs(Motion.burstAberrationDecay);
+    final maxRadius = Motion.burstRippleRadiusBoards * l.board.width;
+    for (final p in _active) {
+      for (final b in p.timeline.bursts) {
+        final u = _secs(p.t - b.start);
+        if (u <= 0 || u >= ripple) continue;
+        final center =
+            l.board.topLeft + l.boardLayout.gemRectAt(b.row, b.col).center;
+        final time = u / ripple;
+        if (ripples.length < RippleEffect.slots) {
+          ripples.add((
+            center: center,
+            radius: maxRadius * Curves.easeOutCubic.transform(time),
+            time: time,
+          ));
+        }
+        if (u < decay && (latest < 0 || u < latest)) {
+          latest = u;
+          aberration = Motion.burstAberration * (1 - u / decay);
+          aberrationCenter = center;
+        }
+      }
+    }
+    if (ripples.isEmpty && aberration <= 0) return null;
+    return (
+      ripples: ripples,
+      aberrationCenter: aberrationCenter,
+      aberration: aberration,
+    );
+  }
+
   /// The current shake offset (summed over running shakes).
   Offset get shake {
     var o = Offset.zero;
@@ -336,6 +392,7 @@ final class EventPlayer {
     BoardLayout board,
     double dpr, {
     bool glyphs = false,
+    Duration time = Duration.zero,
   }) {
     if (_active.isEmpty) return;
     final cells = <AtlasCell>[];
@@ -345,7 +402,8 @@ final class EventPlayer {
     for (final p in _active) {
       for (final c in p.timeline.clears) {
         final color = c.color;
-        if (color == null) continue; // ice and stone: shards only
+        // Ice and stone: shards only; a bursting gem's cells: its crystal.
+        if (color == null || c.gemId != null) continue;
         final u = _secs(p.t - c.start);
         if (u >= flash + fade) continue;
         final rect = board.cellRect(c.cell.row, c.cell.col);
@@ -382,7 +440,7 @@ final class EventPlayer {
       // §4.3 Gem Fusion: the 4 blocks slide 6% of a cell toward the 2×2
       // center (accelerating into the snap) before the crystal forms.
       for (final f in p.timeline.fusions) {
-        if (f.cleared || p.t < f.start || p.t >= f.popStart) continue;
+        if (p.t < f.start || p.t >= f.popStart) continue;
         final u = _secs(p.t - f.start) / _secs(Motion.fusionSlide);
         final d =
             Motion.fusionSlideFraction *
@@ -404,6 +462,11 @@ final class EventPlayer {
       SkinAtlasCache.instance
           .get(const CandyGlass(), (board.cell * dpr).round(), glyphs: glyphs)
           .draw(canvas, cells);
+    }
+    for (final p in _active) {
+      for (final b in p.timeline.bursts) {
+        _paintBurstingGem(canvas, board, b, p.t, time);
+      }
     }
     // §4.5: the odd cell of a purity-7 line flashes `textHigh` first.
     final odd = _secs(Motion.oddCellFlash);
@@ -464,20 +527,80 @@ final class EventPlayer {
     final l = layout();
     if (l == null || _active.isEmpty) return;
     var translated = false;
+    void translate() {
+      if (translated) return;
+      translated = true;
+      final o = l.board.topLeft + shake;
+      canvas
+        ..save()
+        ..translate(o.dx, o.dy);
+    }
+
     for (final p in _active) {
       for (final b in p.timeline.beams) {
         if (!b.line.isPrism) continue;
-        if (!translated) {
-          translated = true;
-          final o = l.board.topLeft + shake;
-          canvas
-            ..save()
-            ..translate(o.dx, o.dy);
-        }
+        translate();
         LineBeam.paint(canvas, l.boardLayout, b, _secs(p.t - b.start));
+      }
+      // §4.3 Gem Burst: the 4 beams, above the shards like the spectral
+      // beam (D050).
+      for (final b in p.timeline.bursts) {
+        final u = _secs(p.t - b.start);
+        if (u <= 0 || u >= _secs(Motion.burstBeams)) continue;
+        translate();
+        BurstBeam.paint(canvas, l.boardLayout, b, u);
       }
     }
     if (translated) canvas.restore();
+  }
+
+  // A bursting gem (§4.3): its crystal from [BurstCue.shownFrom] (popping
+  // in first when the same move fused it) until it bursts; then it swells
+  // to `Motion.burstPopScale` and fades out over `Motion.burstPop` under a
+  // white flash, while its cells leave as shards (D051).
+  static void _paintBurstingGem(
+    Canvas canvas,
+    BoardLayout board,
+    BurstCue b,
+    Duration t,
+    Duration time,
+  ) {
+    if (t < b.shownFrom) return;
+    final rect = board.gemRectAt(b.row, b.col);
+    final renderer = GemRenderer.instance;
+    Rect scaled(double k) => Rect.fromCenter(
+      center: rect.center,
+      width: rect.width * k,
+      height: rect.height * k,
+    );
+    if (t <= b.start) {
+      final forms = b.formsAt;
+      final k = forms == null
+          ? 1.0
+          : fusionScaleAt(_secs(t - forms) / _secs(Motion.fusionPop));
+      renderer?.paint(canvas, scaled(k), b.color, time: time, gemId: b.gemId);
+      return;
+    }
+    final v = _secs(t - b.start) / _secs(Motion.burstPop);
+    if (v >= 1) return;
+    final grow =
+        1 + (Motion.burstPopScale - 1) * Curves.easeOutCubic.transform(v);
+    final fade = 1 - Curves.easeInCubic.transform(v);
+    final big = scaled(grow);
+    canvas.saveLayer(
+      big.inflate(rect.width),
+      Paint()..color = Tokens.textHigh.withValues(alpha: fade),
+    );
+    renderer?.paint(canvas, big, b.color, time: time, gemId: b.gemId);
+    canvas
+      ..drawPath(
+        GemRenderer.outline(big),
+        Paint()
+          ..color = Tokens.textHigh.withValues(
+            alpha: 0.6 * (1 - Curves.easeOut.transform(v)),
+          ),
+      )
+      ..restore();
   }
 
   // The Gem Fusion's white flash over the new crystal and its `glow` ring

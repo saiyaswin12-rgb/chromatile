@@ -28,10 +28,8 @@ class ChromatileApp extends StatelessWidget {
   final SharedPreferences? prefs;
 
   /// The app with the scene requested by the environment, if any.
-  factory ChromatileApp.fromEnvironment({
-    Key? key,
-    SharedPreferences? prefs,
-  }) => ChromatileApp(key: key, scene: SceneRequest.resolve(), prefs: prefs);
+  factory ChromatileApp.fromEnvironment({Key? key, SharedPreferences? prefs}) =>
+      ChromatileApp(key: key, scene: SceneRequest.resolve(), prefs: prefs);
 
   @override
   Widget build(BuildContext context) {

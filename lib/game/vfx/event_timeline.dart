@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import '../../core/engine/game_event.dart';
 import '../../core/engine/resolution_result.dart';
 import '../../core/model/board_state.dart';
+import '../../core/model/cell.dart';
 import '../../core/model/chroma_color.dart';
 import '../../services/haptics_service.dart';
 import '../../theme/motion.dart';
@@ -31,14 +32,18 @@ final class ClearCue {
     this.color, {
     this.wave = 0,
     this.rainbow = false,
+    this.gemId,
   });
   final ClearedCell cell;
   final Duration start;
   final ChromaColor? color;
 
-  /// 0 = a line clear; k ≥ 1 = the k-th Gem Burst wave (S16 placeholder
-  /// look until S20).
+  /// 0 = a line clear; k ≥ 1 = cleared by the k-th Gem Burst wave.
   final int wave;
+
+  /// A cell of bursting gem [gemId]: it is drawn as part of the crystal
+  /// (its [BurstCue]) until that gem bursts, then leaves as shards only.
+  final int? gemId;
 
   /// The cell is in a Prism line: it shatters into rainbow shards (§4.3).
   final bool rainbow;
@@ -107,6 +112,54 @@ final class SkyTintCue {
   const SkyTintCue(this.start, this.color);
   final Duration start;
   final ChromaColor color;
+}
+
+/// A Gem Burst (§4.3) of gem [gemId] (top-left [row], [col]) in chain
+/// wave [depth] (1 = first), at game time [start]: the wave's hitstop
+/// (`Motion.burstHitstopFor`) freezes the frame first, then the crystal
+/// swells and shatters (`Motion.burstPop`), 4 beams fire along its 2 rows
+/// and 2 columns (`Motion.burstBeams`), a ripple spreads from its center
+/// (`Motion.burstRipple`) and the colors split (`Motion.burstAberration`).
+/// The player draws the crystal from [shownFrom] (the landing: the
+/// board's after-state no longer has it) until it bursts; a gem fused by
+/// the same move pops in at [formsAt] first.
+@immutable
+final class BurstCue {
+  const BurstCue({
+    required this.gemId,
+    required this.row,
+    required this.col,
+    required this.color,
+    required this.depth,
+    required this.start,
+    required this.shownFrom,
+    this.formsAt,
+  });
+  final int gemId;
+  final int row;
+  final int col;
+  final ChromaColor color;
+  final int depth;
+  final Duration start;
+  final Duration shownFrom;
+  final Duration? formsAt;
+
+  /// The freeze before this wave (90 ms + 30 ms per extra depth, ≤ 180).
+  Duration get hitstop => Motion.burstHitstopFor(depth);
+
+  /// The `burst` sfx pitch for this wave: +2 semitones per wave after the
+  /// first (§4.3; S27 plays it).
+  int get pitchSemitones => Motion.chainPitchSemitones * (depth - 1);
+
+  /// When everything of this burst is over (the ripple lasts longest).
+  Duration get end =>
+      start +
+      [
+        Motion.burstRipple,
+        Motion.burstBeams,
+        Motion.burstPop,
+        Motion.burstAberrationDecay,
+      ].reduce((a, b) => a > b ? a : b);
 }
 
 /// "PRISM ×[factor]" (§4.3) in [color] with a gold outline, above the
@@ -238,7 +291,8 @@ final class DealCue {
 /// center, the place haptic fires, and cleared cells start leaving at
 /// `Motion.clearStagger` per cell of distance from that center (Chebyshev
 /// distance, D046), with the line beams, the shake and the clear haptic;
-/// Gem Burst waves follow at `Motion.chainWaveDelay` each; newly dealt
+/// Gem Burst waves follow at `Motion.chainWaveDelay` each, each frozen by
+/// its hitstop first; newly dealt
 /// pieces pop in from landing at `Motion.dealStagger` per slot.
 @immutable
 final class EventTimeline {
@@ -254,6 +308,7 @@ final class EventTimeline {
     this.newBest = const [],
     this.hitstops = const [],
     this.fusions = const [],
+    this.bursts = const [],
     this.skyTints = const [],
     this.prismTexts = const [],
     this.lockUntil = Duration.zero,
@@ -324,22 +379,44 @@ final class EventTimeline {
         );
       }
     }
-    // Gem Burst waves (S16 shows them as clears; S20 gives them their own
-    // look): wave k starts k × chainWaveDelay after the line clear's last
-    // cell starts, staggered outward from the gem's center.
+    // §4.3 Gem Burst: wave k starts k × chainWaveDelay after the line
+    // clear's last cell starts (D046) and is frozen by its hitstop first;
+    // its cells leave staggered outward from the gem's 2×2, behind the
+    // beams (D051).
     final lineEnd = clears.isEmpty
         ? land
         : clears.map((c) => c.start).reduce((a, b) => a > b ? a : b);
-    final bursts = result.eventsOf<GemBurst>();
     final haptics = <HapticCue>[HapticCue(land, HapticKind.light)];
-    for (final b in bursts) {
+    final hitstops = <HitstopCue>[];
+    final fusedAt = {
+      for (final f in result.eventsOf<Fused>())
+        f.gemId: land + Motion.fusionSlide,
+    };
+    final bursts = <BurstCue>[];
+    for (final b in result.eventsOf<GemBurst>()) {
       final waveStart = lineEnd + Motion.chainWaveDelay * b.depth;
-      if (!haptics.any((h) => h.start == waveStart)) {
+      final cue = BurstCue(
+        gemId: b.gemId,
+        row: b.row,
+        col: b.col,
+        color: b.color,
+        depth: b.depth,
+        start: waveStart,
+        shownFrom: fusedAt[b.gemId] ?? land,
+        formsAt: fusedAt[b.gemId],
+      );
+      bursts.add(cue);
+      // One freeze and one heavy haptic per wave (§4.3, §4.8).
+      if (!hitstops.any((h) => h.start == waveStart)) {
+        hitstops.add(HitstopCue(waveStart, cue.hitstop));
         haptics.add(HapticCue(waveStart, HapticKind.heavy));
       }
       for (final c in b.cells) {
         cleared.add((c.row, c.col));
-        final d = math.max((c.row - b.row).abs(), (c.col - b.col).abs());
+        final d = math.max(
+          math.max(0, math.max(b.row - c.row, c.row - b.row - 1)),
+          math.max(0, math.max(b.col - c.col, c.col - b.col - 1)),
+        );
         clears.add(
           ClearCue(
             c,
@@ -350,6 +427,21 @@ final class EventTimeline {
         );
       }
     }
+    // A bursting gem's cells are its crystal until it bursts.
+    final burstOf = {for (final b in bursts) b.gemId: b};
+    for (final (i, c) in clears.indexed) {
+      final before = c.cell.before;
+      final b = before.kind == CellKind.gem ? burstOf[before.gemId] : null;
+      if (b == null) continue;
+      clears[i] = ClearCue(
+        c.cell,
+        b.start,
+        c.color,
+        wave: b.depth,
+        rainbow: c.rainbow,
+        gemId: b.gemId,
+      );
+    }
     final lines = result.linesCleared;
     final shakes = <ShakeCue>[
       if (Motion.shakeFor(lines) > 0) ShakeCue(land, Motion.shakeFor(lines)),
@@ -358,9 +450,9 @@ final class EventTimeline {
     // spectral beam (the line's BeamCue), rainbow shards, the sky tint and
     // "PRISM ×4"; §4.8: a heavy haptic instead of the medium clear one.
     final prismLines = result.lines.where((l) => l.isPrism).toList();
-    final hitstops = <HitstopCue>[
-      if (prismLines.isNotEmpty) const HitstopCue(land, Motion.prismHitstop),
-    ];
+    if (prismLines.isNotEmpty) {
+      hitstops.insert(0, const HitstopCue(land, Motion.prismHitstop));
+    }
     final skyTints = <SkyTintCue>[
       if (prismLines.isNotEmpty)
         SkyTintCue(land, prismLines.first.dominantColor!),
@@ -473,6 +565,9 @@ final class EventTimeline {
     for (final f in fusions) {
       extend(f.end);
     }
+    for (final b in bursts) {
+      extend(b.end);
+    }
     for (final s in skyTints) {
       extend(s.start + Motion.skyPrismTint);
     }
@@ -498,8 +593,9 @@ final class EventTimeline {
       deals: deals,
       texts: texts,
       oddCells: oddCells,
-      hitstops: hitstops,
+      hitstops: hitstops..sort((a, b) => a.start.compareTo(b.start)),
       fusions: fusions,
+      bursts: bursts,
       skyTints: skyTints,
       prismTexts: prismTexts,
       lockUntil: lockUntil,
@@ -581,6 +677,9 @@ final class EventTimeline {
   /// Freeze-frames, in start order.
   final List<HitstopCue> hitstops;
   final List<FusionCue> fusions;
+
+  /// Gem Bursts in burst order (waves ascending).
+  final List<BurstCue> bursts;
   final List<SkyTintCue> skyTints;
   final List<PrismTextCue> prismTexts;
 

@@ -21,10 +21,10 @@ import 'particles.dart';
 
 /// Draws every effect once, off-screen, while the game loads (§4.9: "all
 /// shaders are precompiled"), so the first line clear, the first Gem
-/// Fusion and Prism Clear (S19), the first floating text of each size,
-/// NEW BEST and the game-over grey don't stall a visible frame. S18
-/// measured 41–66 ms raster spikes on the first use of each on the web
-/// profile build (D048).
+/// Fusion and Prism Clear (S19), the first Gem Burst (S20), the first
+/// floating text of each size, NEW BEST and the game-over grey do not
+/// stall a visible frame. S18 measured 41–66 ms raster spikes on the
+/// first use of each on the web profile build (D048).
 abstract final class VfxWarmUp {
   static bool _done = false;
 
@@ -102,6 +102,42 @@ abstract final class VfxWarmUp {
       particles.paint(canvas);
       player.paintOverParticles(canvas);
       player.paintTexts(canvas);
+    }
+
+    // A Gem Burst (S20): the crystal until it bursts, its swell and
+    // flash, the 4 beams above the particles, and the sparks.
+    final burst = GameState.start(
+      board: BoardState.fromAscii('''
+        ........
+        ........
+        ........
+        ........
+        ........
+        ........
+        tt......
+        ttRRRRR.
+      '''),
+      tray: Tray(const [Piece(PieceShape.mono, ChromaColor.ember), null, null]),
+      seed: 1,
+    );
+    final (_, burstResult) = GameEngine().place(burst, TraySlot.left, 7, 7);
+    final burstPlayer = EventPlayer(particles: particles, layout: () => layout)
+      ..haptics.enabled = false
+      ..play(EventTimeline.build(burstResult));
+    for (final t in const [0.30, 0.16, 0.05, 0.05]) {
+      burstPlayer.update(t);
+      canvas
+        ..save()
+        ..translate(layout.board.left, layout.board.top);
+      burstPlayer.paintBoardEffects(
+        canvas,
+        layout.boardLayout,
+        dpr,
+        time: const Duration(milliseconds: 500),
+      );
+      canvas.restore();
+      particles.paint(canvas);
+      burstPlayer.paintOverParticles(canvas);
     }
 
     // The board and tray paths the S18 bench found compiling on first use:

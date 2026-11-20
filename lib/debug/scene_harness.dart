@@ -4,12 +4,14 @@ import '../core/model/chroma_color.dart';
 import '../game/vfx/caustic_overlay.dart';
 import '../game/vfx/gem_renderer.dart';
 import '../game/vfx/prism_piece_renderer.dart';
+import '../game/vfx/ripple.dart';
 import '../game/vfx/sky/sky_renderer.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import '../ui/kit/sky_background.dart';
 import 'scene_ready.dart';
 import 'scenes/board_scenes.dart';
+import 'scenes/chain_bench.dart';
 import 'scenes/game_scenes.dart';
 import 'scenes/look_scenes.dart';
 import 'scenes/play_bench.dart';
@@ -146,7 +148,12 @@ abstract final class SceneHarness {
       initial: prismClearState,
       script: (game) => prismClearScript(game, s.t),
     ),
+    'gem_burst': (context, s) => GameScreenLayoutScene(
+      initial: gemBurstState,
+      script: (game) => gemBurstScript(game, s.t),
+    ),
     'play_bench': (context, s) => const PlayBenchScene(),
+    'chain_bench': (context, s) => const ChainBenchScene(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
@@ -154,6 +161,7 @@ abstract final class SceneHarness {
     'sky_bench',
     'vfx_bench',
     'play_bench',
+    'chain_bench',
   };
 
   /// Async assets every scene needs before it can render its final frame
@@ -163,6 +171,7 @@ abstract final class SceneHarness {
     CausticOverlay.load,
     GemRenderer.load,
     PrismPieceRenderer.load,
+    RippleEffect.load,
   ];
 
   static final List<Future<void>> _holds = [];

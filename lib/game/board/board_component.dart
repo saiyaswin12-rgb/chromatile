@@ -83,6 +83,7 @@ class BoardComponent extends PositionComponent
         renderer.layout,
         game.dpr,
         glyphs: game.glyphs,
+        time: SceneClock.now(_elapsed),
       ),
     );
     if (grey) canvas.restore();

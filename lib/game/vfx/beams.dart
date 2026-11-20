@@ -252,3 +252,117 @@ abstract final class SpectralBeam {
     );
   }
 }
+
+/// The Gem Burst's 4 light beams (BUILD_PLAN §4.3): along the gem's 2 rows
+/// and 2 columns, from the crystal out to both board edges, in the gem's
+/// `glow` with a near-white core. They reach the edges over the first
+/// `Motion.burstBeamReach` of `Motion.burstBeams` (`easeOutCubic`) and
+/// fade over the rest; they start thick and thin out (D051).
+abstract final class BurstBeam {
+  /// Core and glow thickness at full strength, × cell (not spec values).
+  static const double core = 0.16;
+  static const double glow = 0.95;
+
+  static double _secs(Duration d) => d.inMicroseconds / 1e6;
+
+  /// Paints [cue]'s beams [u] seconds after it burst (board coordinates).
+  static void paint(Canvas canvas, BoardLayout layout, BurstCue cue, double u) {
+    final total = _secs(Motion.burstBeams);
+    if (u < 0 || u >= total) return;
+    final p = u / total;
+    const r = Motion.burstBeamReach;
+    final reach = Curves.easeOutCubic.transform((p / r).clamp(0.0, 1.0));
+    final alpha = p <= r ? 1.0 : 1 - Curves.easeIn.transform((p - r) / (1 - r));
+    final thin = 1 - 0.45 * p;
+
+    const n = GameConfig.boardSize;
+    final s = layout.cell;
+    final gem = layout.gemRectAt(cue.row, cue.col);
+    final c = gem.center;
+    final sw = Tokens.swatch(cue.color);
+    final coreColor = Color.lerp(sw.glow, Tokens.textHigh, 0.75)!;
+    final left = layout.cellRect(0, 0).left - s * 0.5;
+    final right = layout.cellRect(0, n - 1).right + s * 0.5;
+    final top = layout.cellRect(0, 0).top - s * 0.5;
+    final bottom = layout.cellRect(n - 1, 0).bottom + s * 0.5;
+
+    void band(Rect rect, bool horizontal, double thickness, Color color) {
+      final across = horizontal
+          ? (Offset(rect.left, rect.top), Offset(rect.left, rect.bottom))
+          : (Offset(rect.left, rect.top), Offset(rect.right, rect.top));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(thickness / 2)),
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = ui.Gradient.linear(
+            across.$1,
+            across.$2,
+            [color.withValues(alpha: 0), color, color.withValues(alpha: 0)],
+            const [0, 0.5, 1],
+          ),
+      );
+    }
+
+    // Each beam leaves the crystal at its edge, so the 4 additive beams
+    // don't pile up into a white blot over the gem (D051).
+    final bands = [
+      (glow * s * thin, sw.glow.withValues(alpha: 0.6 * alpha)),
+      (core * s * thin, coreColor.withValues(alpha: 0.95 * alpha)),
+    ];
+    for (final row in [cue.row, cue.row + 1]) {
+      final y = layout.cellRect(row, 0).center.dy;
+      for (final (from, to) in [(gem.left, left), (gem.right, right)]) {
+        final end = from + (to - from) * reach;
+        for (final (t, color) in bands) {
+          band(
+            Rect.fromLTRB(
+              math.min(from, end),
+              y - t / 2,
+              math.max(from, end),
+              y + t / 2,
+            ),
+            true,
+            t,
+            color,
+          );
+        }
+      }
+    }
+    for (final col in [cue.col, cue.col + 1]) {
+      final x = layout.cellRect(0, col).center.dx;
+      for (final (from, to) in [(gem.top, top), (gem.bottom, bottom)]) {
+        final end = from + (to - from) * reach;
+        for (final (t, color) in bands) {
+          band(
+            Rect.fromLTRB(
+              x - t / 2,
+              math.min(from, end),
+              x + t / 2,
+              math.max(from, end),
+            ),
+            false,
+            t,
+            color,
+          );
+        }
+      }
+    }
+    // The burst point: a white bloom over the crystal.
+    canvas.drawCircle(
+      c,
+      gem.width * 0.75,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.radial(
+          c,
+          gem.width * 0.75,
+          [
+            Tokens.textHigh.withValues(alpha: 0.6 * alpha * (1 - 0.7 * p)),
+            sw.glow.withValues(alpha: 0.3 * alpha),
+            sw.glow.withValues(alpha: 0),
+          ],
+          const [0, 0.4, 1],
+        ),
+    );
+  }
+}

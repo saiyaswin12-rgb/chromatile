@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/bot/bot_player.dart';
 import '../../core/engine/game_state.dart';
+import '../../core/engine/resolution_result.dart';
 import '../../core/engine/run_stats.dart';
 import '../../core/model/board_state.dart';
 import '../../core/model/chroma_color.dart';
@@ -10,6 +11,7 @@ import '../../core/model/piece.dart';
 import '../../core/model/piece_shape.dart';
 import '../../core/model/tray.dart';
 import '../../game/chromatile_game.dart';
+import '../../game/vfx/event_timeline.dart';
 import '../../theme/motion.dart';
 import '../../ui/screens/game_screen.dart';
 import '../../ui/state/game_session.dart';
@@ -358,4 +360,48 @@ GameState prismClearState() => GameState.start(
 void prismClearScript(ChromatileGame game, Duration t) {
   _dragAndDrop(game, TraySlot.left, PieceShape.i3V, 2, 3);
   _advance(game, Motion.drop + Motion.prismHitstop + t);
+}
+
+/// The `gem_burst` preset (S20): an amber `i3H` dropped at (6, 3) fills
+/// row 6, which holds the orchid Gem A (5, 0); A bursts (wave 1: rows 5–6,
+/// columns 0–1) and hits the verdant Gem B (1, 1) in column 1; B bursts
+/// (wave 2: rows 1–2, columns 1–2) and hits the tide Gem C (2, 5) in row
+/// 2; C bursts (wave 3: rows 2–3, columns 5–6). A scripted depth-3 chain.
+GameState gemBurstState() => GameState.start(
+  board: BoardState.fromAscii('''
+    TA.VR.AO
+    .vvO.T.A
+    .vvR.ttV
+    O.TA.ttR
+    AR..V.T.
+    ooVT.RA.
+    ooR...TV
+    T.AVRR.A
+  '''),
+  tray: Tray(const [
+    Piece(PieceShape.i3H, ChromaColor.amber),
+    Piece(PieceShape.o2, ChromaColor.ember),
+    Piece(PieceShape.l4C, ChromaColor.tide),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 4210, best: 5600);
+
+/// The `gem_burst` move: tray slot, anchor row and column.
+const (TraySlot, int, int) gemBurstMove = (TraySlot.left, 6, 3);
+
+/// Scene `gem_burst` (§9.1 `gem_burst_t200`, §4.3): the `i3H` is dragged
+/// onto (6, 3) and dropped; the scene shows [t] of real time after the
+/// first burst's 90 ms freeze ends (later waves freeze again on the way:
+/// wave 2 at 120 ms for 120 ms, wave 3 for 150 ms), simulated in 1/120 s
+/// steps.
+void gemBurstScript(ChromatileGame game, Duration t) {
+  ResolutionResult? result;
+  final sub = game.results.listen((r) => result = r);
+  final (slot, row, col) = gemBurstMove;
+  _dragAndDrop(game, slot, PieceShape.i3H, row, col);
+  sub.cancel();
+  final r = result;
+  if (r == null) return;
+  final first = EventTimeline.build(r).bursts.first;
+  _advance(game, first.start + first.hitstop + t);
 }
