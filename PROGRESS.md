@@ -1,9 +1,9 @@
 # Progress
-**Current session:** S18 — Phase 3 review, profiling, automated play-test   **Phase:** P3   **Status:** done (gate open)
-**Next action:** wait for GATE-S18 (USER_ACTIONS.md); once ticked or waived, process FEEDBACK.md, then S19 (Hitstop system, Gem Fusion VFX, Prism Clear VFX).
+**Current session:** S18 — Phase 3 review, profiling, automated play-test   **Phase:** P3   **Status:** done (GATE-S18 passed)
+**Next action:** S19 — start ritual first (process FEEDBACK item 2: GATE-S18 passed), then S19 (Hitstop system, Gem Fusion VFX, Prism Clear VFX).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
-**Open human gate:** GATE-S18 (opened 2026-11-20): play Classic 10 minutes and answer (a)–(e) in FEEDBACK.md
+**Open human gate:** none (GATE-S18 passed 2026-11-20 by the user: "You can close S18")
 
 ## Session checklist   (✅ done · ⏸ done except deferred user steps · ⚠️ partial · [ ] not started)
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
