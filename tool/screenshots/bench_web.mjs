@@ -1,7 +1,7 @@
 // Web frame-cost benchmark (S08 step 7, BUILD_PLAN §4.9, §0.7 rule 5).
 //
 //   flutter build web --profile --no-web-resources-cdn
-//   cd tool; node screenshots/bench_web.mjs [--scene sky_bench] [--port 8766]
+//   cd tool; node screenshots/bench_web.mjs [--scene sky_bench] [--t ms] [--port 8766]
 //
 // Serves build/web, opens the live benchmark scene in a VISIBLE Chromium
 // window with GPU rasterization (the headless capture browser renders on the
@@ -57,7 +57,7 @@ const gpu = await page.evaluate(() => {
   return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
 });
 console.log(`GPU: ${gpu}`);
-await page.goto(`http://127.0.0.1:${port}/?scene=${scene}`);
+await page.goto(`http://127.0.0.1:${port}/?scene=${scene}&t=${opt('t', '0')}`);
 const result = await Promise.race([
   line,
   new Promise((_, no) => setTimeout(() => no(new Error(`no ${last} line within 90 s`)), 90_000)),

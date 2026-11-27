@@ -18,16 +18,36 @@ import 'game_scenes.dart';
 ///
 /// [ChainBenchScene.storm] (`storm_bench`, S24 step 3) replays [stormState]
 /// instead: the chain starts from a Prism Clear while the streak fire
-/// burns, and the lines read `STORM_BENCH` / `STORM_DISTORT_BENCH`.
+/// burns, and the lines read `STORM_BENCH` / `STORM_DISTORT_BENCH`. Its
+/// `t` (ms) picks a variant to split the cost: `t=1` starts at streak 0
+/// (no fire), `t=2` keeps the fire but breaks the Prism line (one block of
+/// row 6 is ember).
 class ChainBenchScene extends StatelessWidget {
-  const ChainBenchScene({super.key}) : storm = false;
+  const ChainBenchScene({super.key}) : storm = false, variant = 0;
 
-  const ChainBenchScene.storm({super.key}) : storm = true;
+  const ChainBenchScene.storm({super.key, this.variant = 0}) : storm = true;
+
+  /// `storm_bench` variant: 0 all, 1 no streak fire, 2 no Prism line.
+  final int variant;
 
   /// Replay [stormState] instead of [gemBurstState].
   final bool storm;
 
-  GameState Function() get _initial => storm ? stormState : gemBurstState;
+  GameState _initial() {
+    if (!storm) return gemBurstState();
+    final s = stormState();
+    return switch (variant) {
+      1 => s.copyWith(streak: 0),
+      2 => s.copyWith(
+        board: s.board.withCell(
+          6,
+          7,
+          const Cell.block(ChromaColor.ember, placementId: 0),
+        ),
+      ),
+      _ => s,
+    };
+  }
 
   static const Duration every = Duration(milliseconds: 2200);
   static const int chains = 8;

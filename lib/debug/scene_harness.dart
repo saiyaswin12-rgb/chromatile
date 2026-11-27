@@ -187,7 +187,8 @@ abstract final class SceneHarness {
     ),
     'play_bench': (context, s) => const PlayBenchScene(),
     'chain_bench': (context, s) => const ChainBenchScene(),
-    'storm_bench': (context, s) => const ChainBenchScene.storm(),
+    'storm_bench': (context, s) =>
+        ChainBenchScene.storm(variant: s.t.inMilliseconds),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
