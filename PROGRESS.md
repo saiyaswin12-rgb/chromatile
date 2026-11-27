@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S22 — Streak system visuals   **Phase:** P4   **Status:** done
-**Next action:** S23 — Balancing re-run & tuning proposal (start ritual first).
+**Current session:** S23 — Balancing re-run & tuning proposal   **Phase:** P4   **Status:** done
+**Next action:** S24 — Phase 4 review, tuning, performance, automated play-test (start ritual first; ends at GATE-S24).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -29,7 +29,7 @@
 - ✅ S20 — Gem Burst & chain reactions (P4.1 (part 2))
 - ✅ S21 — Prism Meter, Prism Piece flow, Pristine (P4.2 P4.4)
 - ✅ S22 — Streak system visuals (P4.3)
-- [ ] S23 — Balancing re-run & tuning proposal (P4.5)
+- ✅ S23 — Balancing re-run & tuning proposal (P4.5)
 - [ ] S24 — Phase 4 review, tuning, performance, automated play-test (P4.6 P4.7) 🚦 GATE-S24
 - [ ] S25 — Synth engine & SFX set (P5.1 (SFX))
 - [ ] S26 — Ambient music & loudness (P5.1 (music) P5.4)
@@ -63,12 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S22: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
-- Start ritual: no new FEEDBACK, no open gate, 418 tests green.
-- Steps 1–5: `StreakCue` in the timeline (fired on the game clock by the `EventPlayer`, so a hitstop holds it) → `StreakDisplay` (`lib/game/streak/`): combo badge (COMBO over gold-glass ×N, punch 1.3 → 1.0 / 180 ms, cracks and falls on a break), rim gold 20% → 100% with a growing glow, `rim_fire.frag` ember fire flowing clockwise from streak 4, 600 ms cooling (the fire shrinks and reddens), sky warmth (max gold mix raised 10% → 16%). All in D053.
-- Step 6: `combo_streak2`, `combo_streak5`, `streak_break_t300` + `combo_streak1…6` for the escalation montage (`streak_levels.png`) + 3 strips, reviewed in P4.md, all ≥ 4 after 3 iterations (the first fire was a uniform band from a shader sign bug). 14 new tests (`test/game/streak_test.dart`); 432 green.
-- Capture note: strip frames each reload the page (~15–20 s per frame); a `--build` run with 7 scenes and 4×12-frame strips passed the 20-min background limit. Run strips in a separate capture with a long timeout.
-- **For S23:** the streak visuals read `GameState.streak` only; no rules changed. A throwaway widget test that renders one shader to PNG (`toImage` + `toByteData`) is the fastest way to debug a shader here (seconds instead of a 3-min web build).
+S23: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
+- Start ritual: no new FEEDBACK, no open gate. **S22 had been marked done but never committed**: analyze 0 issues and 432 tests green, then committed as `S22: …` (a84fdf7) before S23 began.
+- Step 1: GATE-S18 feedback changed no rules (D049); `lib/core` unchanged since S06b except `RunStats`.
+- Steps 2–4: 10,000 games × greedy / heuristic / heuristic color-off reproduce S06b exactly: 7/8 targets, Gems 22 missed (D031), color +51.5%. `docs/reports/P4_sim_default.md` + `P4_sim_default.png`. Medals (current config): 10,100 / 18,000 / 28,200 / 41,400; the Daily-seed check agrees.
+- Steps 5–6: sweep c0–c6 (`tool/sim_sweep_s23.sh`, color on and off per set), ranked by the new `tool/sim_rank.dart` (targets missed, then distance + change; D054). Gems per placement are fixed at 3.7–4.0, so no number set reaches 2–6. **Winner for S24: c4** (tier table only: `[[0,0.35,0.45,0.20],[1500,0.20,0.45,0.35],[5000,0.10,0.45,0.45]]`); fallback c1 if GATE-S24 says too hard. `GameConfig` untouched.
+- **For S24:** apply c4 (BUILD_PLAN §2.8 table, `GameConfig.tierBands`, conformance test, generator tests with tier expectations, then `dart run tool/determinism_web_check.dart record` because deals change). Confirm with 10,000 games (`--set 'tierBands=[[0,0.35,0.45,0.20],[1500,0.20,0.45,0.35],[5000,0.10,0.45,0.45]]'` first, then the defaults once applied), and take the **medals from that confirmation run** (`dart run tool/sim_rank.dart x=on.json,off.json --medals on.json`), not the current-config numbers. Simulations ran ~2× slower than in S06b (heuristic 10k ≈ 11.5 min).
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -114,7 +114,7 @@ S22: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P4.2 Prism Meter UI (the 3 facet arc), the spark flight, and Prism Piece arrival and placement.
 - [x] P4.3 Streak: combo badge, rim intensity, `rim_fire.frag` at streak 4 or more, and the streak-break …
 - [x] P4.4 Pristine sequence.
-- [ ] P4.5 Re-run `tool/simulate.dart` (built in P1.10) with the rules as they now stand, including any …
+- [x] P4.5 Re-run `tool/simulate.dart` (built in P1.10) with the rules as they now stand, including any …
 - [ ] P4.6 Scenes `prism_clear_t150`, `gem_burst_t200`, `combo_streak5`, plus motion strips for each. Run …
 - [ ] P4.7 Profile a 3-depth chain and confirm the §4.9 budget.
 ### Phase 5 — Audio
@@ -187,3 +187,4 @@ S22: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-20 | S20 — P4.1 (part 2) | Steps 1–8 ✅. `ripple.frag` post-process (`GameLayer`: Impeller image filter on Android; web exact for frozen scenes, overlay live), Gem Burst waves with per-wave hitstop, crystal swell/shatter, 4 beams, ripple, chromatic aberration, chain timing + stored pitch; depth-3 `gem_burst` scene and live `chain_bench`; 13 new tests (405); ScoreTicker build-time notify bug fixed; `gem_burst_t200` + strip reviewed (3 iterations, all ≥ 4), Android capture matches; web chain 6/1017 frames over budget (first use only). Auto decision D051. USER_ACTIONS: UA-002 (optional real-phone chain bench). Next: S21. |
 | 2026-11-27 | S21 — P4.2 P4.4 | Steps 1–7 ✅. Resumed the WIP checkpoint; fixed 3 stop-less gradients and the Pristine-affected S16 test. Prism Meter (3 crystal facets on a brass arc), charge sparks, full hold and discharge, Prism Piece arrival with rainbow dust, 40 ms/cell recolor wave gating the move, Pristine (gold flash, slow shockwave, gold-glass lettering); 5 scenes + 4 strips reviewed, all ≥ 4; 13 new tests (418). Auto decision D052. No new USER_ACTIONS items. Next: S22. |
 | 2026-11-27 | S22 — P4.3 | Steps 1–7 ✅. Streak cue on the game clock, StreakDisplay, combo badge (punch, crack-and-fall), rim gold 20→100% with glow, `rim_fire.frag` clockwise ember fire at 4+, 600 ms cooling, sky warmth (16% max); 7 scenes + 3 strips + levels montage reviewed, all ≥ 4 (3 iterations); 14 new tests (432). Auto decision D053. No new USER_ACTIONS items. Next: S23. |
+| 2026-11-27 | S23 — P4.5 | Steps 1–7 ✅. Committed the finished S22 first. Re-ran the 10,000-game sims (identical to S06b: 7/8 targets, Gems 22), histogram, Daily medal thresholds 10,100/18,000/28,200/41,400 (current config), 6-set sweep with color on/off, new `tool/sim_rank.dart`, ranked candidates: c4 (harder tier table) for S24, c1 as fallback; Gem gap is structural (one per ~3.7 placements). No GameConfig change. Auto decision D054. No new USER_ACTIONS items. Next: S24. |
