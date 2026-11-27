@@ -1,9 +1,10 @@
 # Progress
-**Current session:** S24 — Phase 4 review, tuning, performance, automated play-test   **Phase:** P4   **Status:** in progress
-**Next action:** Resume S24 at step 5 (steps 1, 2, 4 ✅ and committed; step 3 ⚠️ measured on battery with the CPU throttled to 798 MHz — re-run `storm_bench` web + emulator on AC power; APKs in `build/s24/`). Then steps 5–7.
+**Current session:** S24 — Phase 4 review, tuning, performance, automated play-test   **Phase:** P4   **Status:** done (steps 3 and 5 ⚠️), waiting at GATE-S24
+**Next action:** Wait for GATE-S24 (USER_ACTIONS). When it is ticked or waived: process FEEDBACK, then **first retry S24 steps 3 and 5 on mains power** (check `Get-CimInstance Win32_Battery` → BatteryStatus 2 = AC): web `storm_bench` (4 rows in `docs/reports/P4_playtest.md` §2), emulator `build/s24/storm-profile.apk`, then the P4 play-test with `build/s24/playtest4-profile.apk` (rebuild both if `lib/` changed); update P4_playtest.md, then S25.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
+**Partial steps (⚠️, retry at the next start):** S24 step 3 (frame profile) and step 5 (device play-test): host on battery, CPU throttled (D056)
 **Blocked tests (skipped after the cap):** none
-**Open human gate:** none
+**Open human gate:** GATE-S24 (added 2026-11-28): play the Color Alchemy build, 5 questions
 
 ## Session checklist   (✅ done · ⏸ done except deferred user steps · ⚠️ partial · [ ] not started)
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
@@ -30,7 +31,7 @@
 - ✅ S21 — Prism Meter, Prism Piece flow, Pristine (P4.2 P4.4)
 - ✅ S22 — Streak system visuals (P4.3)
 - ✅ S23 — Balancing re-run & tuning proposal (P4.5)
-- [ ] S24 — Phase 4 review, tuning, performance, automated play-test (P4.6 P4.7) 🚦 GATE-S24
+- ⚠️ S24 — Phase 4 review, tuning, performance, automated play-test (P4.6 P4.7) 🚦 GATE-S24
 - [ ] S25 — Synth engine & SFX set (P5.1 (SFX))
 - [ ] S26 — Ambient music & loudness (P5.1 (music) P5.4)
 - [ ] S27 — AudioService & wiring (P5.2 P5.3) 🚦 GATE-S27
@@ -63,12 +64,15 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S23: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
-- Start ritual: no new FEEDBACK, no open gate. **S22 had been marked done but never committed**: analyze 0 issues and 432 tests green, then committed as `S22: …` (a84fdf7) before S23 began.
-- Step 1: GATE-S18 feedback changed no rules (D049); `lib/core` unchanged since S06b except `RunStats`.
-- Steps 2–4: 10,000 games × greedy / heuristic / heuristic color-off reproduce S06b exactly: 7/8 targets, Gems 22 missed (D031), color +51.5%. `docs/reports/P4_sim_default.md` + `P4_sim_default.png`. Medals (current config): 10,100 / 18,000 / 28,200 / 41,400; the Daily-seed check agrees.
-- Steps 5–6: sweep c0–c6 (`tool/sim_sweep_s23.sh`, color on and off per set), ranked by the new `tool/sim_rank.dart` (targets missed, then distance + change; D054). Gems per placement are fixed at 3.7–4.0, so no number set reaches 2–6. **Winner for S24: c4** (tier table only: `[[0,0.35,0.45,0.20],[1500,0.20,0.45,0.35],[5000,0.10,0.45,0.45]]`); fallback c1 if GATE-S24 says too hard. `GameConfig` untouched.
-- **For S24:** apply c4 (BUILD_PLAN §2.8 table, `GameConfig.tierBands`, conformance test, generator tests with tier expectations, then `dart run tool/determinism_web_check.dart record` because deals change). Confirm with 10,000 games (`--set 'tierBands=[[0,0.35,0.45,0.20],[1500,0.20,0.45,0.35],[5000,0.10,0.45,0.45]]'` first, then the defaults once applied), and take the **medals from that confirmation run** (`dart run tool/sim_rank.dart x=on.json,off.json --medals on.json`), not the current-config numbers. Simulations ran ~2× slower than in S06b (heuristic 10k ≈ 11.5 min).
+S24: step 1 ✅ · step 2 ✅ · step 3 ⚠️ · step 4 ✅ · step 5 ⚠️ · step 6 ✅ · step 7 ✅
+- Start ritual: no new FEEDBACK, no open gate; analyze 0, 432 tests green.
+- Step 1 (D055): c4 tier table applied (GameConfig, §2.8, conformance + generator tests); 10,000-game confirmation 7/8 targets (median placements 61, Gems 16 = D031 gap, color +42.4%); Daily medals 7,500 / 13,000 / 20,200 / 29,900 (GameConfig, §2.9); determinism hashes re-recorded, VM + dart2js OK; mercy fallback test now picks its fixture from the candidates.
+- Step 2: 11 P4 scenes + 10 strips recaptured and viewed, all ≥ 4 (preset boards unchanged).
+- Step 3 ⚠️: new `storm_bench` (+ `t` variants, `bench_web.mjs --t`); measured only on battery (CPU 798/1,896 MHz): web relative cost of the storm over the chain +3 ms raster avg / +23 ms p95; emulator worst frame 4.4 s raster (host-bound). Absolute §4.9 check needs mains power. P4.7 stays open.
+- Step 4: reference set byte-identical (new `tool/screenshots/compare.mjs`).
+- Step 5 ⚠️: `integration_test/playtest_p4_test.dart` + 20 seeds (`tool/playtest_seeds.dart`); device run timed out on the first drag at ~1 fps; the same drags pass in a VM gesture test. Retry on mains power first thing next session.
+- Step 6: P4.md (phase report), P4_playtest.md, `build/chromatile-s24-debug.apk`, release web build.
+- Step 7: GATE-S24 opened.
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -115,7 +119,7 @@ S23: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P4.3 Streak: combo badge, rim intensity, `rim_fire.frag` at streak 4 or more, and the streak-break …
 - [x] P4.4 Pristine sequence.
 - [x] P4.5 Re-run `tool/simulate.dart` (built in P1.10) with the rules as they now stand, including any …
-- [ ] P4.6 Scenes `prism_clear_t150`, `gem_burst_t200`, `combo_streak5`, plus motion strips for each. Run …
+- [x] P4.6 Scenes `prism_clear_t150`, `gem_burst_t200`, `combo_streak5`, plus motion strips for each. Run …
 - [ ] P4.7 Profile a 3-depth chain and confirm the §4.9 budget.
 ### Phase 5 — Audio
 - [ ] P5.1 `tool/audio/synth.mjs` generates every SFX from the §5 list, plus the 2 ambient loops.
@@ -188,3 +192,4 @@ S23: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-27 | S21 — P4.2 P4.4 | Steps 1–7 ✅. Resumed the WIP checkpoint; fixed 3 stop-less gradients and the Pristine-affected S16 test. Prism Meter (3 crystal facets on a brass arc), charge sparks, full hold and discharge, Prism Piece arrival with rainbow dust, 40 ms/cell recolor wave gating the move, Pristine (gold flash, slow shockwave, gold-glass lettering); 5 scenes + 4 strips reviewed, all ≥ 4; 13 new tests (418). Auto decision D052. No new USER_ACTIONS items. Next: S22. |
 | 2026-11-27 | S22 — P4.3 | Steps 1–7 ✅. Streak cue on the game clock, StreakDisplay, combo badge (punch, crack-and-fall), rim gold 20→100% with glow, `rim_fire.frag` clockwise ember fire at 4+, 600 ms cooling, sky warmth (16% max); 7 scenes + 3 strips + levels montage reviewed, all ≥ 4 (3 iterations); 14 new tests (432). Auto decision D053. No new USER_ACTIONS items. Next: S23. |
 | 2026-11-27 | S23 — P4.5 | Steps 1–7 ✅. Committed the finished S22 first. Re-ran the 10,000-game sims (identical to S06b: 7/8 targets, Gems 22), histogram, Daily medal thresholds 10,100/18,000/28,200/41,400 (current config), 6-set sweep with color on/off, new `tool/sim_rank.dart`, ranked candidates: c4 (harder tier table) for S24, c1 as fallback; Gem gap is structural (one per ~3.7 placements). No GameConfig change. Auto decision D054. No new USER_ACTIONS items. Next: S24. |
+| 2026-11-28 | S24 — P4.6 P4.7 | Steps 1, 2, 4, 6, 7 ✅; steps 3, 5 ⚠️ (laptop on battery, CPU throttled: emulator ~1 fps). Tier table c4 applied and confirmed (7/8 targets), Daily medals from the run, hashes re-recorded; P4 scenes + strips recaptured (all ≥ 4); reference set byte-identical; storm_bench (chain + Prism + fire) and seeded P4 play-test built, device runs deferred to mains power; Phase 4 report. Auto decisions D055–D056. USER_ACTIONS: GATE-S24 opened. Stopped at the gate. |
