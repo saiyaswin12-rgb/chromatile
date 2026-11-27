@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S23 — Balancing re-run & tuning proposal   **Phase:** P4   **Status:** done
-**Next action:** S24 — Phase 4 review, tuning, performance, automated play-test (start ritual first; ends at GATE-S24).
+**Current session:** S24 — Phase 4 review, tuning, performance, automated play-test   **Phase:** P4   **Status:** in progress
+**Next action:** Resume S24 at step 5 (steps 1, 2, 4 ✅ and committed; step 3 ⚠️ measured on battery with the CPU throttled to 798 MHz — re-run `storm_bench` web + emulator on AC power; APKs in `build/s24/`). Then steps 5–7.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
