@@ -14,6 +14,8 @@ import '../board/board_renderer.dart';
 import '../game_layout.dart';
 import '../game_over_sequence.dart';
 import '../meter/prism_meter_renderer.dart';
+import '../streak/combo_badge.dart';
+import '../streak/streak_display.dart';
 import '../tray/workbench.dart';
 import 'event_player.dart';
 import 'event_timeline.dart';
@@ -212,6 +214,8 @@ abstract final class VfxWarmUp {
     canvas
       ..save()
       ..translate(layout.board.left, layout.board.top);
+    // The streak rim (S22): the gold glow, the ember fire, the badge
+    // punching in and breaking apart.
     board.paint(
       canvas,
       BoardState.fromAscii('''
@@ -228,6 +232,9 @@ abstract final class VfxWarmUp {
       dpr: dpr,
       cellScale: (r, c) => 0.9,
       danger: 0.5,
+      rimIntensity: 1,
+      rimFire: 1,
+      rimHeat: 0.5,
     );
     canvas.restore();
     board.dispose();
@@ -271,6 +278,19 @@ abstract final class VfxWarmUp {
       );
     }
     FloatText.paintNewBest(canvas, layout.board.center, 0.5);
+    for (final view in const [
+      ComboBadgeView(streak: 3, scale: 1.2, punch: 0.5),
+      ComboBadgeView(streak: 5, scale: 1),
+      ComboBadgeView(streak: 5, scale: 1, breakT: 0.05),
+      ComboBadgeView(streak: 5, scale: 1, breakT: 0.3),
+    ]) {
+      ComboBadge.paint(
+        canvas,
+        view,
+        ComboBadge.centerFor(layout),
+        cell: layout.cell,
+      );
+    }
 
     // The game-over grey layer.
     canvas

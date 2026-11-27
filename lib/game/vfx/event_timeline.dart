@@ -419,6 +419,20 @@ final class PristineCue {
   Duration get end => start + Motion.pristine;
 }
 
+/// The streak changes (§2.7, §4.4) at [start]: the move's resolution
+/// (a clear raises it as the lines go; a second miss breaks it as the
+/// piece lands). Only real changes get a cue (a first miss shows nothing).
+@immutable
+final class StreakCue {
+  const StreakCue({required this.start, required this.from, required this.to});
+  final Duration start;
+  final int from;
+  final int to;
+
+  /// An active streak was lost: the rim cools, the badge breaks.
+  bool get broken => from > 0 && to == 0;
+}
+
 /// Everything one move shows, on one clock whose zero is the moment the
 /// move was committed (the drop): BUILD_PLAN §4.1, §4.2, §4.8, §8.4.
 ///
@@ -451,6 +465,7 @@ final class EventTimeline {
     this.meter,
     this.arrivals = const [],
     this.pristines = const [],
+    this.streak,
     this.resolveStart = Motion.drop,
     this.lockUntil = Duration.zero,
     this.end = Duration.zero,
@@ -814,6 +829,14 @@ final class EventTimeline {
         PristineCue(clears.isEmpty ? resolve : clearEnd),
     ];
 
+    // §4.4: the streak's visuals change as the move resolves.
+    StreakCue? streak;
+    for (final e in result.eventsOf<StreakChanged>()) {
+      if (e.from != e.to) {
+        streak = StreakCue(start: resolve, from: e.from, to: e.to);
+      }
+    }
+
     var end = land;
     void extend(Duration d) {
       if (d > end) end = d;
@@ -879,6 +902,7 @@ final class EventTimeline {
       meter: meter,
       arrivals: arrivals,
       pristines: pristines,
+      streak: streak,
       resolveStart: resolve,
       lockUntil: lockUntil,
       end: end,
@@ -974,6 +998,9 @@ final class EventTimeline {
   /// Prism Pieces arriving in the tray (instead of a deal pop-in).
   final List<ArrivalCue> arrivals;
   final List<PristineCue> pristines;
+
+  /// The streak change this move makes, if any (S22).
+  final StreakCue? streak;
 
   /// When the move's resolution (fusions, clears, bursts, score) starts:
   /// the landing, or the end of a Prism Piece's recolor wave.

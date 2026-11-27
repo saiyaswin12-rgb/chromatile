@@ -16,6 +16,7 @@ import '../../theme/skins/skin_atlas.dart';
 import '../../theme/tokens.dart';
 import '../vfx/caustic_overlay.dart';
 import '../vfx/gem_renderer.dart';
+import '../vfx/rim_fire.dart';
 import 'board_layout.dart';
 import 'board_preview.dart';
 import 'special_cells.dart';
@@ -41,6 +42,8 @@ final class BoardRenderer {
 
   /// Paints [board] at [time] with the board's top-left at the canvas
   /// origin. [rimIntensity] (0–1) is the streak-driven rim light (§4.4).
+  /// [rimFire] (0–1) is the ember-fire flow at streak 4+ and [rimHeat]
+  /// (1 → 0) reddens the rim while a broken streak cools (S22).
   /// [cellScale] scales a block about its center (placement squash);
   /// [overBlocks] paints above the blocks, gems and ice but under the
   /// preview (the clearing cells of the EventPlayer).
@@ -50,6 +53,8 @@ final class BoardRenderer {
     required Duration time,
     required double dpr,
     double rimIntensity = 0,
+    double rimFire = 0,
+    double rimHeat = 1,
     BoardPreview? preview,
     double previewOpacity = 1,
     bool glyphs = false,
@@ -59,7 +64,18 @@ final class BoardRenderer {
     double danger = 0,
   }) {
     _paintBase(canvas, dpr);
-    _paintRim(canvas, rimIntensity);
+    _paintRim(canvas, rimIntensity, rimHeat);
+    if (rimFire > 0) {
+      RimFire.instance?.paint(
+        canvas,
+        _slab,
+        cell: layout.cell,
+        level: rimFire,
+        heat: rimHeat,
+        time: time,
+        key: this,
+      );
+    }
     if (danger > 0) _paintDanger(canvas, board, danger);
 
     final s = layout.cell;
@@ -271,24 +287,49 @@ final class BoardRenderer {
 
   // ── Live layers ───────────────────────────────────────────────────────
 
-  /// Rim light: a 2 dp stroke from `boardRim` to `gold` (20%, more with the
-  /// streak) along the top edge, strongest at the top-left (§3.6, §4.4).
-  void _paintRim(Canvas canvas, double intensity) {
+  /// Rim light: a 2 dp stroke from `boardRim` to `gold` (20%, up to 100%
+  /// with the streak) along the top edge, strongest at the top-left (§3.6,
+  /// §4.4). As the streak grows the gold also spreads down the sides and a
+  /// soft gold glow builds around the slab (D053); while a broken streak
+  /// cools ([heat] < 1) the gold reddens as it fades.
+  void _paintRim(Canvas canvas, double intensity, double heat) {
+    final i = intensity.clamp(0.0, 1.0);
     final goldAmount =
-        Motion.rimStreakFrom +
-        (Motion.rimStreakTo - Motion.rimStreakFrom) * intensity.clamp(0, 1);
-    final top = Color.lerp(Tokens.boardRim, Tokens.gold, goldAmount)!;
+        Motion.rimStreakFrom + (Motion.rimStreakTo - Motion.rimStreakFrom) * i;
+    var gold = Tokens.gold;
+    if (heat < 1) gold = Color.lerp(gold, RimFire.emberRed, (1 - heat) * 0.6)!;
+    final top = Color.lerp(Tokens.boardRim, gold, goldAmount)!;
+    final mid = Color.lerp(Tokens.boardRim, gold, goldAmount * i * 0.8)!;
+    final bottom = Color.lerp(
+      Tokens.boardRim.withValues(alpha: 0.7),
+      gold,
+      i * 0.45,
+    )!;
+    final ring = _slab.deflate(Tokens.rimWidth / 2);
+    final shader = ui.Gradient.linear(
+      Offset.zero,
+      Offset(layout.size * 0.6, layout.size),
+      [top, mid, bottom],
+      const [0, 0.5, 1],
+    );
+    if (i > 0) {
+      canvas.drawRRect(
+        ring,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = Tokens.rimWidth * (2 + 3 * i)
+          ..shader = shader
+          ..color = const Color(0xFFFFFFFF)
+              .withValues(alpha: (0.35 + 0.65 * i).clamp(0, 1))
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3 + 7 * i),
+      );
+    }
     canvas.drawRRect(
-      _slab.deflate(Tokens.rimWidth / 2),
+      ring,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = Tokens.rimWidth
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(layout.size * 0.6, layout.size),
-          [top, Tokens.boardRim, Tokens.boardRim.withValues(alpha: 0.7)],
-          const [0, 0.5, 1],
-        ),
+        ..shader = shader,
     );
   }
 

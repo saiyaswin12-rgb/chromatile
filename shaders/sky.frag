@@ -89,7 +89,7 @@ void main() {
 
   // Gameplay tints: a Prism Clear color, and gold warmth at high streaks.
   col = mix(col, uTint.rgb, uTint.a * 0.22);
-  col = mix(col, uGold, uWarmth * 0.10);
+  col = mix(col, uGold, uWarmth * 0.16);
 
   // ±0.5/255 dither against banding in the long dark gradient.
   col += (hash(frag + fract(uTime)) - 0.5) / 255.0;

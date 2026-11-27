@@ -524,3 +524,47 @@ void pristineScript(ChromatileGame game, Duration t) {
   if (tl == null || tl.pristines.isEmpty) return;
   _advance(game, _realTime(tl, tl.pristines.first.start + t));
 }
+
+// ── S22: the streak ───────────────────────────────────────────────────────
+
+/// How long after the streak changes the `combo_streak<N>` scenes show
+/// the move: the badge has punched in and settled, the rim and the sky
+/// have warmed, and the clear's shards are still in the air.
+const Duration comboSettled = Duration(milliseconds: 480);
+
+/// The `combo_streak<N>` preset (S22, §4.4): the `line_clear` board with a
+/// streak of [streak] − 1 and no miss; the ember mono dropped at (7, 7)
+/// clears 2 lines and raises the streak to [streak].
+GameState comboState(int streak) =>
+    lineClearState().copyWith(streak: streak - 1, miss: 0);
+
+/// Scenes `combo_streak<N>` (§9.1 `combo_streak5`) and `combo_punch<N>`
+/// (motion strips): the 2-line clear that makes the streak [streak]
+/// (`comboState`), shown [t] after the streak changes (plus
+/// [comboSettled] when [settled]).
+void comboScript(ChromatileGame game, Duration t, {bool settled = true}) {
+  _dragAndDrop(game, TraySlot.left, PieceShape.mono, 7, 7);
+  final tl = game.lastTimeline;
+  final cue = tl?.streak;
+  if (tl == null || cue == null) return;
+  _advance(
+    game,
+    _realTime(tl, cue.start + t + (settled ? comboSettled : Duration.zero)),
+  );
+}
+
+/// The `streak_break` preset (S22, §2.7, §4.4): the `line_clear` board on
+/// a streak of 5 that already missed once; the ember mono dropped at
+/// (0, 4) clears nothing, so the streak breaks.
+GameState streakBreakState() => lineClearState().copyWith(streak: 5, miss: 1);
+
+/// Scene `streak_break` (§9.1 `streak_break_t300`): [t] after the streak
+/// breaks (as the piece lands): the rim cooling over 600 ms, the badge
+/// cracking and falling apart.
+void streakBreakScript(ChromatileGame game, Duration t) {
+  _dragAndDrop(game, TraySlot.left, PieceShape.mono, 0, 4);
+  final tl = game.lastTimeline;
+  final cue = tl?.streak;
+  if (tl == null || cue == null) return;
+  _advance(game, _realTime(tl, cue.start + t));
+}

@@ -48,6 +48,10 @@ final class EventPlayer {
   /// still and the particles keep flying.
   final Hitstop hitstop = Hitstop();
 
+  /// Called when a move's streak change fires (S22: the rim, the badge,
+  /// the sky), on the game clock, so a hitstop holds it.
+  void Function(StreakCue cue)? onStreak;
+
   final List<_Playing> _active = [];
 
   /// Timelines still running.
@@ -162,6 +166,8 @@ final class EventPlayer {
     for (final h in p.timeline.haptics) {
       if (due(h.start)) haptics.play(h.kind);
     }
+    final streak = p.timeline.streak;
+    if (streak != null && due(streak.start)) onStreak?.call(streak);
     if (l == null) return;
     final board = l.board.topLeft;
     final cell = l.cell;

@@ -4,6 +4,7 @@ import '../core/model/chroma_color.dart';
 import '../game/vfx/caustic_overlay.dart';
 import '../game/vfx/gem_renderer.dart';
 import '../game/vfx/prism_piece_renderer.dart';
+import '../game/vfx/rim_fire.dart';
 import '../game/vfx/ripple.dart';
 import '../game/vfx/sky/sky_renderer.dart';
 import '../theme/tokens.dart';
@@ -170,6 +171,20 @@ abstract final class SceneHarness {
       initial: pristineState,
       script: (game) => pristineScript(game, s.t),
     ),
+    for (var n = 1; n <= 6; n++) ...{
+      'combo_streak$n': (context, s) => GameScreenLayoutScene(
+        initial: () => comboState(n),
+        script: (game) => comboScript(game, s.t),
+      ),
+      'combo_punch$n': (context, s) => GameScreenLayoutScene(
+        initial: () => comboState(n),
+        script: (game) => comboScript(game, s.t, settled: false),
+      ),
+    },
+    'streak_break': (context, s) => GameScreenLayoutScene(
+      initial: streakBreakState,
+      script: (game) => streakBreakScript(game, s.t),
+    ),
     'play_bench': (context, s) => const PlayBenchScene(),
     'chain_bench': (context, s) => const ChainBenchScene(),
   };
@@ -190,6 +205,7 @@ abstract final class SceneHarness {
     GemRenderer.load,
     PrismPieceRenderer.load,
     RippleEffect.load,
+    RimFire.load,
   ];
 
   static final List<Future<void>> _holds = [];

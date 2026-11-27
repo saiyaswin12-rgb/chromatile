@@ -67,9 +67,13 @@ class BoardComponent extends PositionComponent
           ),
       );
     }
+    final look = game.streak.look;
     renderer.paint(
       canvas,
       over.remaining(game.displayBoard),
+      rimIntensity: look.rim,
+      rimFire: look.fire,
+      rimHeat: look.heat,
       danger: game.dangerLevel,
       time: SceneClock.now(_elapsed),
       dpr: game.dpr,

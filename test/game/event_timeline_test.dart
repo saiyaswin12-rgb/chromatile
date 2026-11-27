@@ -144,15 +144,12 @@ void main() {
       expect((text.row, text.col), (7, 7));
       expect(text.color, ChromaColor.ember);
       expect(text.size, ScoreTextSize.small);
-      expect(
-        text.tags.map((g) => (g.purity, g.color)),
-        [(7, ChromaColor.ember)],
-      );
+      expect(text.tags.map((g) => (g.purity, g.color)), [
+        (7, ChromaColor.ember),
+      ]);
       // The tide cell at (7, 6) flashes for 120 ms from landing, then
       // clears (its stagger slot would have been 138 ms).
-      expect(t.oddCells.map((o) => (o.row, o.col, o.start)), [
-        (7, 6, ms(120)),
-      ]);
+      expect(t.oddCells.map((o) => (o.row, o.col, o.start)), [(7, 6, ms(120))]);
       final starts = {
         for (final c in t.clears) (c.cell.row, c.cell.col): c.start,
       };

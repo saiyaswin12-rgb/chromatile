@@ -24,6 +24,8 @@ import 'game_layout.dart';
 import 'game_over_sequence.dart';
 import 'meter/prism_meter_component.dart';
 import 'score_ticker.dart';
+import 'streak/combo_badge.dart';
+import 'streak/streak_display.dart';
 import 'tray/tray_component.dart';
 import 'vfx/event_player.dart';
 import 'vfx/event_timeline.dart';
@@ -53,6 +55,7 @@ class ChromatileGame extends FlameGame {
        particles = ParticleSystem(seed: seed),
        _seed = seed {
     _state = initial ?? this.engine.newGame(seed: seed, best: best);
+    streak.jump(_state.streak);
     ticker = ScoreTicker(_state.score);
     _runBest = _state.best;
     _updateDanger();
@@ -60,6 +63,7 @@ class ChromatileGame extends FlameGame {
     drag
       ..onPickup = (() => this.haptics.play(HapticKind.selection))
       ..isDropLocked = (() => player.isLocked);
+    player.onStreak = (cue) => streak.change(cue.to);
   }
 
   final GameEngine engine;
@@ -79,6 +83,10 @@ class ChromatileGame extends FlameGame {
     layout: () => _layout,
     haptics: haptics,
   );
+
+  /// The streak's rim light, ember fire, sky warmth and combo badge
+  /// (§4.4, S22), on the game clock.
+  final StreakDisplay streak = StreakDisplay();
 
   /// The HUD score's count-up (§4.5), on the game clock.
   late final ScoreTicker ticker;
@@ -150,6 +158,7 @@ class ChromatileGame extends FlameGame {
           SkyComponent(),
           BoardComponent(),
           PrismMeterComponent(),
+          ComboBadgeComponent(),
           TrayComponent(),
           VfxLayer(),
         ],
@@ -248,6 +257,7 @@ class ChromatileGame extends FlameGame {
     _newBestShown = false;
     ticker.jump(_state.score);
     gameOver.reset();
+    streak.jump(_state.streak);
     _updateDanger();
     player
       ..clear()
@@ -269,6 +279,7 @@ class ChromatileGame extends FlameGame {
     drag.update(dt);
     final gameDt = player.update(dt);
     ticker.update(gameDt);
+    streak.update(gameDt);
     gameOver.update(gameDt);
     if (danger.value) {
       _dangerTime += Duration(microseconds: (dt * 1e6).round());
@@ -280,6 +291,7 @@ class ChromatileGame extends FlameGame {
       sky.params = sky.params.copyWith(
         tint: color == null ? null : Tokens.swatch(color).base,
         tintStrength: strength,
+        warmth: streak.look.warmth,
       );
     }
   }
