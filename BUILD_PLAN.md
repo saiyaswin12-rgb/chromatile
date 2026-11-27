@@ -282,13 +282,13 @@ Each piece in a deal gets one color (see §2.8), except the **Prism Piece** (§2
 
 ### 2.8 Piece generator (`PieceGenerator`)
 - Use the seeded `Rng` (xorshift128+, implemented in core, never `dart:math Random`) so a seed always produces the same game.
-- **Tier weights** by current score (S06b tuned the table; D030):
+- **Tier weights** by current score (S06b tuned the table, D030; S24 auto-tuning applied the S23 candidate c4, D055):
 
 | Score band | T1 | T2 | T3 |
 |---|---|---|---|
-| 0–1,499 | 0.50 | 0.42 | 0.08 |
-| 1,500–4,999 | 0.30 | 0.50 | 0.20 |
-| 5,000+ | 0.20 | 0.50 | 0.30 |
+| 0–1,499 | 0.35 | 0.45 | 0.20 |
+| 1,500–4,999 | 0.20 | 0.45 | 0.35 |
+| 5,000+ | 0.10 | 0.45 | 0.45 |
 
   Shapes within a tier are chosen uniformly.
 - **Mercy rule:** at least 1 piece of the 3 must fit on the current board. Re-roll the whole deal up to 20 times. In the 0–1,499 band, **all 3** must fit individually (up to 20 re-rolls, then fall back to the "at least 1" rule).
@@ -299,7 +299,7 @@ Each piece in a deal gets one color (see §2.8), except the **Prism Piece** (§2
 1. **Classic:** the endless mode described above, chasing the best score.
 2. **Journey:** levels from JSON (§10, Phase 7) with goals (`reachScore`, `burstGems`, `clearIce`, `clearStone`, `prismLines`), an optional `moveLimit`, and star thresholds.
 3. **Daily Puzzle:** a Classic variant seeded with `yyyymmdd`, scored like Classic. Everyone in the world gets the same board and deals that day. The first run of the day is the **official attempt**; later runs are practice. The daily streak calendar records each day played.
-   - **Medal:** the official score earns none, bronze, silver, gold or prism against fixed thresholds in `GameConfig` (initial values 1,500 / 3,000 / 6,000 / 10,000; S24 replaces them with the simulator's p50 / p75 / p90 / p97 scores). This gives the score a meaning without any server.
+   - **Medal:** the official score earns none, bronze, silver, gold or prism against fixed thresholds in `GameConfig`: **7,500 / 13,000 / 20,200 / 29,900** (S24: the heuristic bot's p50 / p75 / p90 / p97 scores over 10,000 games with the shipped config, D055; the initial values were 1,500 / 3,000 / 6,000 / 10,000). This gives the score a meaning without any server.
    - **Share card** (`DailyShareCard`): after the official attempt, a Share button opens the system share sheet with an image (the final board in the current skin, the date, score, medal and streak) and a short text line, for example `Chromatile Daily 2026-11-13 · 6,240 · Gold · Prism ×2 · Chain ×3`. It contains no personal data and needs no account. Because the seed is shared, friends can compare the same puzzle.
 
 ### 2.10 Power-ups (Phase 8)

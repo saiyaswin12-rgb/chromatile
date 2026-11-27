@@ -406,6 +406,31 @@ void gemBurstScript(ChromatileGame game, Duration t) {
   _advance(game, first.start + first.hitstop + t);
 }
 
+/// The `storm_bench` preset (S24 step 3, §4.9): the [gemBurstState] board
+/// with row 6 orchid except the gap, an orchid `i3H` in the left slot and
+/// streak 4 (the ember rim fire burning). Dropping it at [gemBurstMove]
+/// completes row 6 as a **Prism line** through the orchid gem, which starts
+/// the same depth-3 chain (orchid → verdant → tide) and raises the streak
+/// to 5: a Prism Clear, a 3-depth chain and the streak fire at once.
+GameState stormState() => gemBurstState().copyWith(
+  board: BoardState.fromAscii('''
+    TA.VR.AO
+    .vvO.T.A
+    .vvR.ttV
+    O.TA.ttR
+    AR..V.T.
+    ooVT.RA.
+    ooO...OO
+    T.AVRR.A
+  '''),
+  tray: Tray(const [
+    Piece(PieceShape.i3H, ChromaColor.orchid),
+    Piece(PieceShape.o2, ChromaColor.ember),
+    Piece(PieceShape.l4C, ChromaColor.tide),
+  ]),
+  streak: 4,
+);
+
 // ── S21: the Prism loop ───────────────────────────────────────────────────
 
 /// Real (frame) time at which timeline [tl] reaches its time [t]: every

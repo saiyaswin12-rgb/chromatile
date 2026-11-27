@@ -38,6 +38,24 @@ void run(EventPlayer player, double seconds) {
 }
 
 void main() {
+  test(
+    'storm_bench preset: a Prism line starts a depth-3 chain at streak 4',
+    () {
+      final (slot, row, col) = gemBurstMove;
+      final before = stormState();
+      expect(before.streak, 4);
+      final (after, r) = GameEngine().place(before, slot, row, col);
+      expect(r.accepted, isTrue);
+      expect(r.prismLines, 1);
+      expect(r.lines.single.index, 6);
+      expect(r.maxChainDepth, 3);
+      expect(after.streak, 5);
+      final t = EventTimeline.build(r);
+      expect(t.prismTexts, isNotEmpty);
+      expect(t.bursts.map((b) => b.depth), [1, 2, 3]);
+    },
+  );
+
   group('gem_burst preset', () {
     test('one row clears and three gems burst in waves 1, 2, 3', () {
       final r = chain();

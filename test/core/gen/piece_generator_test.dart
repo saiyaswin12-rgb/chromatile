@@ -211,12 +211,26 @@ void main() {
     });
 
     test('early band falls back to "at least 1" after 20 re-rolls', () {
+      // Only mono fits, so no candidate fits all 3. The fixture is the first
+      // seed whose 21 candidates include one with a mono (the seed depends
+      // on the tier weights; D055); the deal must be that candidate.
       final board = _onlyMonoFits();
-      final rng = Rng(9);
-      final deal = _gen.deal(rng, board, score: 0);
-      expect(deal.rerolls, _config.mercyRerolls);
-      expect((deal.allFit, deal.anyFit), (false, true));
-      expect(deal.tray.pieces.map((p) => p.shape), contains(PieceShape.mono));
+      for (var seed = 1; ; seed++) {
+        final attempts = _drawAttempts(
+          Rng(seed),
+          board,
+          score: 0,
+          prism: false,
+        );
+        final first = attempts.indexWhere((a) => _fitCount(board, a) > 0);
+        if (first < 0) continue;
+        final deal = _gen.deal(Rng(seed), board, score: 0);
+        expect(deal.rerolls, _config.mercyRerolls);
+        expect((deal.allFit, deal.anyFit), (false, true));
+        expect(deal.tray.slots, attempts[first]);
+        expect(deal.tray.pieces.map((p) => p.shape), contains(PieceShape.mono));
+        break;
+      }
     });
 
     test('above the early band one fitting piece is enough', () {
@@ -282,9 +296,9 @@ void main() {
     }
 
     for (final (score, t1, t2, t3) in [
-      (0, 0.50, 0.42, 0.08),
-      (1500, 0.30, 0.50, 0.20),
-      (5000, 0.20, 0.50, 0.30),
+      (0, 0.35, 0.45, 0.20),
+      (1500, 0.20, 0.45, 0.35),
+      (5000, 0.10, 0.45, 0.45),
     ]) {
       test('tier weights at score $score are $t1 / $t2 / $t3', () {
         final counts = tierCounts(score);
@@ -297,10 +311,10 @@ void main() {
     }
 
     test('the score band edges pick the next band', () {
-      expect(_config.tierBandFor(1499).t3, 0.08);
-      expect(_config.tierBandFor(1500).t3, 0.20);
-      expect(_config.tierBandFor(4999).t3, 0.20);
-      expect(_config.tierBandFor(5000).t3, 0.30);
+      expect(_config.tierBandFor(1499).t3, 0.20);
+      expect(_config.tierBandFor(1500).t3, 0.35);
+      expect(_config.tierBandFor(4999).t3, 0.35);
+      expect(_config.tierBandFor(5000).t3, 0.45);
     });
 
     test('shapes are uniform within a tier', () {

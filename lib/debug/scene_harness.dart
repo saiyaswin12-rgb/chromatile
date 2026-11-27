@@ -187,6 +187,7 @@ abstract final class SceneHarness {
     ),
     'play_bench': (context, s) => const PlayBenchScene(),
     'chain_bench': (context, s) => const ChainBenchScene(),
+    'storm_bench': (context, s) => const ChainBenchScene.storm(),
   };
 
   /// Scenes that run live instead of freezing time (benchmarks).
@@ -195,6 +196,7 @@ abstract final class SceneHarness {
     'vfx_bench',
     'play_bench',
     'chain_bench',
+    'storm_bench',
   };
 
   /// Async assets every scene needs before it can render its final frame

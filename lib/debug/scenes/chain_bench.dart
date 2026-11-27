@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/core.dart';
 import '../../game/chromatile_game.dart';
 import '../../ui/screens/game_screen.dart';
 import '../../ui/state/game_session.dart';
@@ -14,8 +15,19 @@ import 'game_scenes.dart';
 /// records [chains] chains and prints `CHAIN_BENCH` (frames while a chain
 /// plays: from its drop until its last timeline ends) and
 /// `DISTORT_BENCH` (frames drawn through the ripple post-process).
+///
+/// [ChainBenchScene.storm] (`storm_bench`, S24 step 3) replays [stormState]
+/// instead: the chain starts from a Prism Clear while the streak fire
+/// burns, and the lines read `STORM_BENCH` / `STORM_DISTORT_BENCH`.
 class ChainBenchScene extends StatelessWidget {
-  const ChainBenchScene({super.key});
+  const ChainBenchScene({super.key}) : storm = false;
+
+  const ChainBenchScene.storm({super.key}) : storm = true;
+
+  /// Replay [stormState] instead of [gemBurstState].
+  final bool storm;
+
+  GameState Function() get _initial => storm ? stormState : gemBurstState;
 
   static const Duration every = Duration(milliseconds: 2200);
   static const int chains = 8;
@@ -24,19 +36,20 @@ class ChainBenchScene extends StatelessWidget {
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
       gameSeedProvider.overrideWithValue(SceneHarness.seed),
-      gameInitialStateProvider.overrideWithValue(gemBurstState()),
+      gameInitialStateProvider.overrideWithValue(_initial()),
     ],
     child: Consumer(
       builder: (context, ref, _) =>
-          _Bench(game: ref.read(chromatileGameProvider)),
+          _Bench(game: ref.read(chromatileGameProvider), scene: this),
     ),
   );
 }
 
 class _Bench extends StatefulWidget {
-  const _Bench({required this.game});
+  const _Bench({required this.game, required this.scene});
 
   final ChromatileGame game;
+  final ChainBenchScene scene;
 
   @override
   State<_Bench> createState() => _BenchState();
@@ -89,7 +102,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
     _next = elapsed + ChainBenchScene.every;
     final (slot, row, col) = gemBurstMove;
     game
-      ..restartFrom(gemBurstState())
+      ..restartFrom(widget.scene._initial())
       ..player.clear()
       ..place(slot, row, col);
     _played++;
@@ -136,7 +149,7 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
     _done = true;
     final janky = _intervals.where((ms) => ms > 25).length;
     debugPrint(
-      '${_line('CHAIN_BENCH', _chain)} | interval: ${_stats(_intervals)} | '
+      '${_line(widget.scene.storm ? 'STORM_BENCH' : 'CHAIN_BENCH', _chain)} | interval: ${_stats(_intervals)} | '
       'janky $janky/${_intervals.length} | chains $_played | '
       'peak particles ${widget.game.particles.peak} | '
       'distorted frames ${widget.game.gameLayer.distortedFrames}',
@@ -144,7 +157,12 @@ class _BenchState extends State<_Bench> with SingleTickerProviderStateMixin {
     for (final n in _notes) {
       debugPrint('NOTE_BENCH $n');
     }
-    debugPrint(_line('DISTORT_BENCH', _distorted));
+    debugPrint(
+      _line(
+        widget.scene.storm ? 'STORM_DISTORT_BENCH' : 'DISTORT_BENCH',
+        _distorted,
+      ),
+    );
   }
 
   @override

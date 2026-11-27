@@ -84,9 +84,9 @@ void main() {
 
     test('§2.8 tier weights by score band', () {
       expect(c.tierBands, const [
-        TierBand(minScore: 0, t1: 0.50, t2: 0.42, t3: 0.08),
-        TierBand(minScore: 1500, t1: 0.30, t2: 0.50, t3: 0.20),
-        TierBand(minScore: 5000, t1: 0.20, t2: 0.50, t3: 0.30),
+        TierBand(minScore: 0, t1: 0.35, t2: 0.45, t3: 0.20),
+        TierBand(minScore: 1500, t1: 0.20, t2: 0.45, t3: 0.35),
+        TierBand(minScore: 5000, t1: 0.10, t2: 0.45, t3: 0.45),
       ]);
       expect(c.tierBandFor(1499).minScore, 0);
       expect(c.tierBandFor(1500).minScore, 1500);
@@ -102,7 +102,7 @@ void main() {
     });
 
     test('§2.9 Daily medal thresholds', () {
-      expect(c.dailyMedalThresholds, [1500, 3000, 6000, 10000]);
+      expect(c.dailyMedalThresholds, [7500, 13000, 20200, 29900]);
     });
   });
 
