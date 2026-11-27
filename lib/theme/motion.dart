@@ -158,6 +158,32 @@ abstract final class Motion {
   /// Pristine lettering.
   static const Duration pristine = Duration(milliseconds: 1200);
 
+  /// Prism Piece placement: the recolor wave runs outward from the piece
+  /// along its row, this much per cell (SESSIONS S21 step 4), before any
+  /// fusion or clear plays.
+  static const Duration recolorStagger = Duration(milliseconds: 40);
+
+  /// Prism details §4.3 leaves open (not spec values, D052): one block's
+  /// hue shift as the wave passes it ([recolorShift]); the Prism crystal
+  /// melting into its block as it lands ([prismMorph]); a facet filling
+  /// with light and its ping ([meterFacetFill], [meterPing]); the spark
+  /// leaving its source this long after the source's effect begins
+  /// ([meterSparkLaunch]) and sparks of one move at least [meterSparkGap]
+  /// apart; a full meter held before it discharges into the tray in the
+  /// same move ([meterFullHold]) and draining ([meterDrain]); the slot's
+  /// light burst within the arrival ([arrivalBurst]); the Pristine board
+  /// flash ([pristineFlash]).
+  static const Duration recolorShift = Duration(milliseconds: 160);
+  static const Duration prismMorph = Duration(milliseconds: 220);
+  static const Duration meterFacetFill = Duration(milliseconds: 220);
+  static const Duration meterPing = Duration(milliseconds: 360);
+  static const Duration meterSparkLaunch = Duration(milliseconds: 120);
+  static const Duration meterSparkGap = Duration(milliseconds: 70);
+  static const Duration meterFullHold = Duration(milliseconds: 280);
+  static const Duration meterDrain = Duration(milliseconds: 200);
+  static const Duration arrivalBurst = Duration(milliseconds: 240);
+  static const Duration pristineFlash = Duration(milliseconds: 520);
+
   // ── §4.4 Streak / combo ─────────────────────────────────────────────────
   /// The combo badge appears at this streak with a scale punch.
   static const int comboMinStreak = 2;

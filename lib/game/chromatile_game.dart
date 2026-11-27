@@ -22,6 +22,7 @@ import 'drag_controller.dart';
 import 'drag_layer.dart';
 import 'game_layout.dart';
 import 'game_over_sequence.dart';
+import 'meter/prism_meter_component.dart';
 import 'score_ticker.dart';
 import 'tray/tray_component.dart';
 import 'vfx/event_player.dart';
@@ -148,6 +149,7 @@ class ChromatileGame extends FlameGame {
         children: [
           SkyComponent(),
           BoardComponent(),
+          PrismMeterComponent(),
           TrayComponent(),
           VfxLayer(),
         ],
@@ -192,7 +194,7 @@ class ChromatileGame extends FlameGame {
   /// Plays [slot] at ([row], [col]) (the piece's top-left); returns the
   /// engine's result. Rejected moves leave [state] unchanged.
   ResolutionResult place(TraySlot slot, int row, int col) {
-    final before = _state.board;
+    final before = _state;
     final (next, result) = engine.place(_state, slot, row, col);
     _results.add(result);
     if (result.accepted) {
@@ -200,12 +202,16 @@ class ChromatileGame extends FlameGame {
       stats = stats.add(result);
       final timeline = EventTimeline.build(
         result,
-        before: before,
+        before: before.board,
         prismFactor: engine.config.purityFactorFor(GameConfig.boardSize),
+        meterBefore: before.meter,
+        pendingBefore: before.prismPending,
+        bigClearLines: engine.config.bigClearLines,
       );
       player.play(timeline);
-      // The score counts up as the piece lands.
-      ticker.countTo(next.score, delay: Motion.drop);
+      // The score counts up as the move resolves (after the landing, or a
+      // Prism Piece's recolor wave).
+      ticker.countTo(next.score, delay: timeline.resolveStart);
       if (!_newBestShown && isNewBest) {
         _newBestShown = true;
         player.play(EventTimeline.newBest());

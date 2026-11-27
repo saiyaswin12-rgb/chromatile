@@ -13,12 +13,14 @@ import '../../theme/skins/skin_atlas.dart';
 import '../../theme/tokens.dart';
 import '../board/board_layout.dart';
 import '../game_layout.dart';
+import '../meter/prism_meter_renderer.dart';
 import 'beams.dart';
 import 'event_timeline.dart';
 import 'float_text.dart';
 import 'gem_renderer.dart';
 import 'hitstop.dart';
 import 'particles.dart';
+import 'prism_flow.dart';
 import 'ripple.dart';
 import 'shake.dart';
 
@@ -96,9 +98,44 @@ final class EventPlayer {
     }
     _triggerHitstops();
     _active.removeWhere((p) => p.t > p.timeline.end);
+    _emitDust(dt);
     particles.update(dt);
     return game / 1e6;
   }
+
+  // §4.3: the arriving Prism Piece trails rainbow dust (about 90 specks a
+  // second, D052).
+  void _emitDust(double dt) {
+    final l = layout();
+    if (l == null) return;
+    for (final p in _active) {
+      for (final a in p.timeline.arrivals) {
+        final t = _secs(p.t - a.start);
+        if (t <= 0 || t >= _secs(Motion.prismArrival) * 0.9) continue;
+        _dust += dt * 90;
+        final at = PrismFlow.arrivalAt(l, a.slot, t);
+        while (_dust >= 1) {
+          _dust -= 1;
+          _dustSerial++;
+          final angle = _dustSerial * 2.399;
+          final dir = Offset(math.cos(angle), math.sin(angle));
+          particles.spawn(
+            ParticleKind.spark,
+            at: at + dir * (l.trayCell * 0.35),
+            velocity: Offset(dir.dx * 0.6, -1.2) * l.trayCell,
+            size: l.trayCell * (0.3 + 0.12 * (_dustSerial % 3)),
+            life: 0.45,
+            color: rainbow[_dustSerial % rainbow.length].withValues(
+              alpha: 0.85,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  double _dust = 0;
+  int _dustSerial = 0;
 
   // Starts the freeze of every hitstop cue a timeline stands on.
   bool _triggerHitstops() {
@@ -162,6 +199,94 @@ final class EventPlayer {
     for (final b in p.timeline.newBest) {
       if (due(b.start)) particles.confetti(newBestCenter(l), cell);
     }
+    // S21: a spark reaching its facet throws a few white sparks; the slot
+    // opening for the Prism Piece bursts with the 5 colors; Pristine
+    // throws gold sparks from the board's center.
+    final m = p.timeline.meter;
+    if (m != null) {
+      final g = meterGeometry(l);
+      for (final s in m.sparks) {
+        if (!due(s.arrive)) continue;
+        particles.fusionSparks(
+          g.centers[s.facet],
+          cell * 0.45,
+          Tokens.textHigh,
+          count: 6,
+        );
+      }
+    }
+    for (final a in p.timeline.arrivals) {
+      if (!due(a.start)) continue;
+      for (final color in rainbow) {
+        particles.fusionSparks(
+          PrismFlow.slotCenter(l, a.slot),
+          l.trayCell,
+          color,
+          count: 3,
+        );
+      }
+    }
+    for (final pr in p.timeline.pristines) {
+      if (!due(pr.start)) continue;
+      particles.fusionSparks(l.board.center, cell * 2.2, Tokens.gold, count: 24);
+    }
+  }
+
+  PrismMeterGeometry? _meterGeometry;
+
+  /// The Prism Meter's geometry for [l] (cached).
+  PrismMeterGeometry meterGeometry(GameScreenLayout l) {
+    final g = PrismMeterGeometry.of(l);
+    if (_meterGeometry != g) _meterGeometry = g;
+    return _meterGeometry!;
+  }
+
+  /// What the Prism Meter shows now: the latest move still playing its
+  /// meter part decides (sparks lighting facets, the full hold, the
+  /// discharge); otherwise the state's [facets] (all 3 and [charged]
+  /// while a Prism Piece is pending).
+  MeterView meterView({required int facets, required bool charged}) {
+    for (final p in _active.reversed) {
+      final m = p.timeline.meter;
+      if (m == null || p.t > m.end) continue;
+      return meterAt(m, p.t);
+    }
+    return MeterView.steady(facets, charged: charged);
+  }
+
+  /// The meter of [m] at timeline time [t] (S21): the facets lit before
+  /// the move; each spark's facet filling from its base when it arrives
+  /// (`Motion.meterFacetFill`) with a ping (`Motion.meterPing`); a full
+  /// meter glowing as charged; at the discharge every facet drains to
+  /// what remains after the move (`Motion.meterDrain`).
+  static MeterView meterAt(MeterCue m, Duration t) {
+    final fills = [
+      for (var i = 0; i < 3; i++) i < m.facetsBefore ? 1.0 : 0.0,
+    ];
+    final pings = [-1.0, -1.0, -1.0];
+    for (final s in m.sparks) {
+      if (t < s.arrive) continue;
+      final u = _secs(t - s.arrive);
+      final fill = Curves.easeOutCubic.transform(
+        (u / _secs(Motion.meterFacetFill)).clamp(0.0, 1.0),
+      );
+      fills[s.facet] = math.max(fills[s.facet], fill);
+      final ping = u / _secs(Motion.meterPing);
+      if (ping < 1) pings[s.facet] = ping;
+    }
+    var charged = fills.reduce(math.min);
+    final d = m.discharge;
+    if (d != null && t >= d) {
+      final u = Curves.easeIn.transform(
+        (_secs(t - d) / _secs(Motion.meterDrain)).clamp(0.0, 1.0),
+      );
+      for (var i = 0; i < 3; i++) {
+        final to = i < m.facetsAfter ? 1.0 : 0.0;
+        fills[i] = fills[i] + (to - fills[i]) * u;
+      }
+      charged *= 1 - u;
+    }
+    return MeterView(fills: fills, pings: pings, charged: charged);
   }
 
   /// The 5 chroma glows in spectrum (enum) order: the Prism Clear's
@@ -207,6 +332,13 @@ final class EventPlayer {
       for (final b in p.timeline.newBest) {
         FloatText.paintNewBest(canvas, newBestCenter(l), _secs(p.t - b.start));
       }
+      for (final pr in p.timeline.pristines) {
+        FloatText.paintPristine(
+          canvas,
+          l.board.center,
+          _secs(p.t - pr.start),
+        );
+      }
     }
   }
 
@@ -251,6 +383,10 @@ final class EventPlayer {
   /// tray size: 0 before its start, `elasticOut` to 1 over `dealPop`.
   double dealScale(int slot) {
     for (final p in _active.reversed) {
+      // An arriving Prism Piece is drawn by its arrival until it rests.
+      for (final a in p.timeline.arrivals) {
+        if (a.slot == slot) return p.t < a.end ? 0 : 1;
+      }
       for (final d in p.timeline.deals) {
         if (d.slot != slot) continue;
         final u = _secs(p.t - d.start) / _secs(Motion.dealPop);
@@ -363,6 +499,18 @@ final class EventPlayer {
           aberrationCenter = center;
         }
       }
+      // §4.3 Pristine: a slow-motion shockwave from the board's center.
+      for (final pr in p.timeline.pristines) {
+        final u = _secs(p.t - pr.start) / _secs(Motion.pristine);
+        if (u <= 0 || u >= 1 || ripples.length >= RippleEffect.slots) {
+          continue;
+        }
+        ripples.add((
+          center: l.board.center,
+          radius: maxRadius * Curves.easeOutSine.transform(u),
+          time: u,
+        ));
+      }
     }
     if (ripples.isEmpty && aberration <= 0) return null;
     return (
@@ -458,6 +606,24 @@ final class EventPlayer {
         }
       }
     }
+    // S21: the recolor wave: each block keeps its old color until the wave
+    // reaches it, then cross-fades to the new one (`Motion.recolorShift`).
+    for (final p in _active) {
+      final r = p.timeline.recolor;
+      if (r == null || p.t < r.start) continue;
+      for (final c in r.cells) {
+        final u = _secs(p.t - r.startFor(c.col)) / _secs(Motion.recolorShift);
+        if (u >= 1) continue;
+        cells.add(
+          AtlasCell(
+            board.cellRect(r.row, c.col),
+            c.from,
+            c.variant,
+            opacity: u <= 0 ? 1 : 1 - Curves.easeInOut.transform(u),
+          ),
+        );
+      }
+    }
     if (cells.isNotEmpty) {
       SkinAtlasCache.instance
           .get(const CandyGlass(), (board.cell * dpr).round(), glyphs: glyphs)
@@ -498,6 +664,12 @@ final class EventPlayer {
           );
       }
     }
+    for (final p in _active) {
+      final r = p.timeline.recolor;
+      if (r != null) {
+        PrismFlow.paintRecolorLight(canvas, board, r, p.t, time: time);
+      }
+    }
     for (final (rect, color, k) in flashes) {
       final c = Color.lerp(Tokens.swatch(color).light, Tokens.textHigh, 0.5)!;
       canvas.drawRRect(
@@ -522,8 +694,10 @@ final class EventPlayer {
 
   /// Paints the Prism Clear's spectral beams (screen coordinates) above
   /// the particles, so the 5 chroma bands read over the shards and sparks
-  /// of the shattering line instead of drowning in their glow (D050).
-  void paintOverParticles(Canvas canvas) {
+  /// of the shattering line instead of drowning in their glow (D050);
+  /// likewise the Gem Burst beams, the Pristine light, the Prism Meter's
+  /// sparks and the arriving Prism Piece (S21; [time] drives its shimmer).
+  void paintOverParticles(Canvas canvas, {Duration time = Duration.zero}) {
     final l = layout();
     if (l == null || _active.isEmpty) return;
     var translated = false;
@@ -550,8 +724,52 @@ final class EventPlayer {
         translate();
         BurstBeam.paint(canvas, l.boardLayout, b, u);
       }
+      for (final pr in p.timeline.pristines) {
+        final u = _secs(p.t - pr.start);
+        if (u < 0 || u >= _secs(Motion.pristine)) continue;
+        translate();
+        PrismFlow.paintPristineLight(canvas, l.boardLayout, u);
+      }
     }
     if (translated) canvas.restore();
+
+    for (final p in _active) {
+      final m = p.timeline.meter;
+      if (m != null) {
+        final g = meterGeometry(l);
+        for (final s in m.sparks) {
+          PrismFlow.paintSpark(
+            canvas,
+            PrismFlow.boardPoint(l, s.source),
+            g.centers[s.facet],
+            _secs(p.t - s.start) / _secs(Motion.meterSpark),
+            l.cell,
+            color: s.color,
+          );
+        }
+        final d = m.discharge;
+        final slot = m.dischargeSlot;
+        if (d != null && slot != null) {
+          PrismFlow.paintSpark(
+            canvas,
+            g.center,
+            PrismFlow.arrivalTop(l, slot),
+            _secs(p.t - d) / _secs(Motion.meterSpark),
+            l.cell,
+            scale: 1.35,
+          );
+        }
+      }
+      for (final a in p.timeline.arrivals) {
+        PrismFlow.paintArrival(
+          canvas,
+          l,
+          a.slot,
+          _secs(p.t - a.start),
+          time: time,
+        );
+      }
+    }
   }
 
   // A bursting gem (§4.3): its crystal from [BurstCue.shownFrom] (popping

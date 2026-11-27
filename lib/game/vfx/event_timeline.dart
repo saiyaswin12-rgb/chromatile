@@ -283,6 +283,142 @@ final class DealCue {
   final Duration start;
 }
 
+/// A block of the Prism recolor wave: column [col] of the row, shifting
+/// from [from] (its skin [variant]) to the wave's color.
+@immutable
+final class RecolorCell {
+  const RecolorCell(this.col, this.from, this.variant);
+  final int col;
+  final ChromaColor from;
+  final int variant;
+}
+
+/// A Prism Piece placed at ([row], [col]) took [color] (§2.6). From
+/// [start] (the landing) its crystal melts into a block of [color]
+/// (`Motion.prismMorph`) and a wave of light runs outward along the row at
+/// `Motion.recolorStagger` per cell; each block in [cells] shifts hue as
+/// the wave reaches it (`Motion.recolorShift`). Fusions and clears wait
+/// for [end] (SESSIONS S21 step 4).
+@immutable
+final class RecolorCue {
+  const RecolorCue({
+    required this.row,
+    required this.col,
+    required this.color,
+    required this.start,
+    this.cells = const [],
+  });
+  final int row;
+  final int col;
+  final ChromaColor color;
+  final Duration start;
+  final List<RecolorCell> cells;
+
+  /// When the wave reaches column [c].
+  Duration startFor(int c) => start + Motion.recolorStagger * (c - col).abs();
+
+  /// When the last recolored block has shifted (at least one shift after
+  /// the landing, so the melt reads first).
+  Duration get end {
+    var last = start + Motion.recolorShift;
+    for (final c in cells) {
+      final e = startFor(c.col) + Motion.recolorShift;
+      if (e > last) last = e;
+    }
+    return last;
+  }
+}
+
+/// A Prism Meter charge spark (§4.3): it leaves [source] (board cell
+/// coordinates: cell (r, c)'s center is (r, c)) at [start] and flies to
+/// facet [facet] (0 = left) along a bezier curve over `Motion.meterSpark`;
+/// the facet lights with a ping when it arrives. [color] tints it (null:
+/// spectral).
+@immutable
+final class SparkCue {
+  const SparkCue({
+    required this.source,
+    required this.start,
+    required this.facet,
+    this.color,
+  });
+  final (double, double) source;
+  final Duration start;
+  final int facet;
+  final ChromaColor? color;
+
+  Duration get arrive => start + Motion.meterSpark;
+}
+
+/// The Prism Meter in one move (§2.4 step 10, §4.3): [facetsBefore] lit
+/// facets (3 while a Prism Piece is pending), one [sparks] per charge
+/// source lighting the next facet, and [facetsAfter] once the move is
+/// over. When the move deals the Prism Piece, the meter discharges at
+/// [discharge]: its facets drain while a spark carries the light down to
+/// the tray slot, where the arrival (an [ArrivalCue]) begins.
+@immutable
+final class MeterCue {
+  const MeterCue({
+    required this.facetsBefore,
+    required this.facetsAfter,
+    this.sparks = const [],
+    this.filled = false,
+    this.discharge,
+    this.dischargeSlot,
+  });
+  final int facetsBefore;
+  final int facetsAfter;
+  final List<SparkCue> sparks;
+
+  /// The meter reached 3 this move.
+  final bool filled;
+  final Duration? discharge;
+  final int? dischargeSlot;
+
+  /// When the meter shows full (the last spark arrived); null unless
+  /// [filled].
+  Duration? get fullAt => !filled
+      ? null
+      : sparks.isEmpty
+      ? Duration.zero
+      : sparks.map((s) => s.arrive).reduce((a, b) => a > b ? a : b);
+
+  /// When the meter's part of the move is over.
+  Duration get end {
+    var e = Duration.zero;
+    for (final s in sparks) {
+      final a = s.arrive + Motion.meterPing;
+      if (a > e) e = a;
+    }
+    final d = discharge;
+    if (d != null && d + Motion.meterSpark > e) e = d + Motion.meterSpark;
+    return e;
+  }
+}
+
+/// The Prism Piece arriving in tray slot [slot] (§4.3): the slot opens
+/// with a light burst and the piece descends rotating, trailing rainbow
+/// dust, over `Motion.prismArrival` from [start].
+@immutable
+final class ArrivalCue {
+  const ArrivalCue(this.slot, this.start);
+  final int slot;
+  final Duration start;
+
+  Duration get end => start + Motion.prismArrival;
+}
+
+/// Pristine (§2.5, §4.3): the board is empty after the move. From
+/// [start] the board flashes gold, a slow shockwave spreads and
+/// "PRISTINE" is lettered in gold glass over `Motion.pristine`.
+@immutable
+final class PristineCue {
+  const PristineCue(this.start);
+  final Duration start;
+
+  Duration get end => start + Motion.pristine;
+}
+
 /// Everything one move shows, on one clock whose zero is the moment the
 /// move was committed (the drop): BUILD_PLAN §4.1, §4.2, §4.8, §8.4.
 ///
@@ -311,17 +447,29 @@ final class EventTimeline {
     this.bursts = const [],
     this.skyTints = const [],
     this.prismTexts = const [],
+    this.recolor,
+    this.meter,
+    this.arrivals = const [],
+    this.pristines = const [],
+    this.resolveStart = Motion.drop,
     this.lockUntil = Duration.zero,
     this.end = Duration.zero,
   });
 
   /// The timeline of [result] (an accepted move). [before] (the board the
-  /// move was played on) gives the fused blocks their skin variants;
-  /// [prismFactor] is the purity factor the "PRISM ×4" text shows.
+  /// move was played on) gives the fused blocks their skin variants and
+  /// the recolored blocks their old colors; [prismFactor] is the purity
+  /// factor the "PRISM ×4" text shows; [meterBefore] and [pendingBefore]
+  /// are the Prism Meter and `prismPending` the move started from;
+  /// [bigClearLines] is the clear size that charges the meter (§2.4 step
+  /// 10, `GameConfig.bigClearLines`).
   factory EventTimeline.build(
     ResolutionResult result, {
     BoardState? before,
     double prismFactor = 4,
+    int meterBefore = 0,
+    bool pendingBefore = false,
+    int bigClearLines = 3,
   }) {
     final placed = result.eventsOf<Placed>();
     if (placed.isEmpty) return const EventTimeline();
@@ -331,6 +479,32 @@ final class EventTimeline {
     int dist(int r, int c) =>
         math.max((r - center.$1).abs(), (c - center.$2).abs());
     Duration after(Duration base, Duration step, int n) => base + step * n;
+
+    // S21: a Prism Piece's recolor wave plays first; everything the move
+    // resolves (fusions, clears, bursts, texts) starts when it is over.
+    RecolorCue? recolor;
+    final recolored = result.eventsOf<Recolored>();
+    if (p.piece.isPrism && recolored.isNotEmpty) {
+      final e = recolored.single;
+      final (row, col) = p.cells.single;
+      recolor = RecolorCue(
+        row: row,
+        col: col,
+        color: e.color,
+        start: land,
+        cells: [
+          for (final (r, c) in e.cells)
+            if (before?.cellAt(r, c) case final old?
+                when old.color != null && old.color != e.color)
+              RecolorCell(
+                c,
+                old.color!,
+                BlockSkin.variantFor(r, c, old.placementId ?? 0),
+              ),
+        ],
+      );
+    }
+    final resolve = recolor?.end ?? land;
 
     final cleared = <(int, int)>{};
     final clears = <ClearCue>[];
@@ -346,7 +520,7 @@ final class EventTimeline {
           if (cells.contains((c.row, c.col)) &&
               c.before.color != line.dominantColor &&
               odd.add((c.row, c.col))) {
-            oddCells.add(OddCellCue(c.row, c.col, land));
+            oddCells.add(OddCellCue(c.row, c.col, resolve));
           }
         }
       }
@@ -355,10 +529,10 @@ final class EventTimeline {
       };
       for (final c in e.cells) {
         cleared.add((c.row, c.col));
-        var start = after(land, Motion.clearStagger, dist(c.row, c.col));
+        var start = after(resolve, Motion.clearStagger, dist(c.row, c.col));
         if (odd.contains((c.row, c.col)) &&
-            start < land + Motion.oddCellFlash) {
-          start = land + Motion.oddCellFlash;
+            start < resolve + Motion.oddCellFlash) {
+          start = resolve + Motion.oddCellFlash;
         }
         clears.add(
           ClearCue(
@@ -373,7 +547,7 @@ final class EventTimeline {
         beams.add(
           BeamCue(
             line,
-            land,
+            resolve,
             line.axis == LineAxis.row ? center.$2 : center.$1,
           ),
         );
@@ -384,13 +558,13 @@ final class EventTimeline {
     // its cells leave staggered outward from the gem's 2×2, behind the
     // beams (D051).
     final lineEnd = clears.isEmpty
-        ? land
+        ? resolve
         : clears.map((c) => c.start).reduce((a, b) => a > b ? a : b);
     final haptics = <HapticCue>[HapticCue(land, HapticKind.light)];
     final hitstops = <HitstopCue>[];
     final fusedAt = {
       for (final f in result.eventsOf<Fused>())
-        f.gemId: land + Motion.fusionSlide,
+        f.gemId: resolve + Motion.fusionSlide,
     };
     final bursts = <BurstCue>[];
     for (final b in result.eventsOf<GemBurst>()) {
@@ -444,26 +618,26 @@ final class EventTimeline {
     }
     final lines = result.linesCleared;
     final shakes = <ShakeCue>[
-      if (Motion.shakeFor(lines) > 0) ShakeCue(land, Motion.shakeFor(lines)),
+      if (Motion.shakeFor(lines) > 0) ShakeCue(resolve, Motion.shakeFor(lines)),
     ];
-    // §4.3 Prism Clear: a freeze-frame as the piece lands, then the
+    // §4.3 Prism Clear: a freeze-frame as the line resolves, then the
     // spectral beam (the line's BeamCue), rainbow shards, the sky tint and
     // "PRISM ×4"; §4.8: a heavy haptic instead of the medium clear one.
     final prismLines = result.lines.where((l) => l.isPrism).toList();
     if (prismLines.isNotEmpty) {
-      hitstops.insert(0, const HitstopCue(land, Motion.prismHitstop));
+      hitstops.insert(0, HitstopCue(resolve, Motion.prismHitstop));
     }
     final skyTints = <SkyTintCue>[
       if (prismLines.isNotEmpty)
-        SkyTintCue(land, prismLines.first.dominantColor!),
+        SkyTintCue(resolve, prismLines.first.dominantColor!),
     ];
     if (prismLines.isNotEmpty) {
-      haptics.add(HapticCue(land, HapticKind.heavy));
+      haptics.add(HapticCue(resolve, HapticKind.heavy));
     } else if (lines > 0) {
-      haptics.add(HapticCue(land, HapticKind.medium));
+      haptics.add(HapticCue(resolve, HapticKind.medium));
     }
 
-    // §4.3 Gem Fusion: from landing; a gem the same move clears keeps
+    // §4.3 Gem Fusion: as the move resolves; a gem the same move clears keeps
     // only its flash and ring (its cells leave with the clear).
     final fusions = <FusionCue>[];
     for (final f in result.eventsOf<Fused>()) {
@@ -481,12 +655,12 @@ final class EventTimeline {
           row: f.row,
           col: f.col,
           color: f.color,
-          start: land,
+          start: resolve,
           variants: [for (final rc in f.cells) variant(rc)],
           cleared: f.cells.any(cleared.contains),
         ),
       );
-      final pop = land + Motion.fusionSlide;
+      final pop = resolve + Motion.fusionSlide;
       if (!haptics.any((h) => h.start == pop)) {
         haptics.add(HapticCue(pop, HapticKind.medium));
       }
@@ -498,17 +672,101 @@ final class EventTimeline {
           SquashCue(r, c, after(land, Motion.squashStagger, dist(r, c))),
     ];
 
+    // The Prism Piece doesn't pop in: it arrives from the meter (below).
+    final dealt = result.eventsOf<Dealt>();
+    final prismSlot = dealt.isEmpty
+        ? null
+        : dealt.single.pieces.indexWhere((piece) => piece.isPrism);
     final deals = <DealCue>[
-      for (final e in result.eventsOf<Dealt>())
+      for (final e in dealt)
         for (var i = 0; i < e.pieces.length; i++)
-          DealCue(i, land + Motion.dealStagger * i),
+          if (!e.pieces[i].isPrism) DealCue(i, land + Motion.dealStagger * i),
     ];
+
+    // §4.3 Prism Meter charge: one spark per source (each Prism line, the
+    // first burst Gem, the center of a 3+-line clear), each lighting the
+    // next facet; a meter that fills holds full, and when this move deals
+    // the Prism Piece the meter discharges into its tray slot (S21).
+    final meterEvent = result.eventsOf<MeterChanged>().firstOrNull;
+    final dischargeSlot = prismSlot == null || prismSlot < 0 ? null : prismSlot;
+    MeterCue? meter;
+    final arrivals = <ArrivalCue>[];
+    if (meterEvent != null || dischargeSlot != null) {
+      int facets(int m, bool pending) => pending ? 3 : math.min(m, 3);
+      final facetsBefore = facets(meterBefore, pendingBefore);
+      final sources = <((double, double), Duration, ChromaColor?)>[
+        for (final l in prismLines)
+          (
+            l.axis == LineAxis.row
+                ? (l.index.toDouble(), 3.5)
+                : (3.5, l.index.toDouble()),
+            resolve + Motion.meterSparkLaunch,
+            l.dominantColor,
+          ),
+        if (bursts.isNotEmpty)
+          (
+            (bursts.first.row + 0.5, bursts.first.col + 0.5),
+            bursts.first.start + Motion.meterSparkLaunch,
+            bursts.first.color,
+          ),
+        if (lines >= bigClearLines)
+          (
+            (
+              result.lines
+                      .map(
+                        (l) => l.axis == LineAxis.row ? l.index.toDouble() : 3.5,
+                      )
+                      .reduce((a, b) => a + b) /
+                  lines,
+              result.lines
+                      .map(
+                        (l) => l.axis == LineAxis.column ? l.index.toDouble() : 3.5,
+                      )
+                      .reduce((a, b) => a + b) /
+                  lines,
+            ),
+            resolve + Motion.meterSparkLaunch,
+            null,
+          ),
+      ];
+      final sparks = <SparkCue>[];
+      for (final (i, (source, start, color)) in sources.indexed) {
+        final at = sparks.isEmpty || start >= sparks.last.start + Motion.meterSparkGap
+            ? start
+            : sparks.last.start + Motion.meterSparkGap;
+        sparks.add(
+          SparkCue(
+            source: source,
+            start: at,
+            facet: math.min(facetsBefore + i, 2),
+            color: color,
+          ),
+        );
+      }
+      final filled = meterEvent?.filled ?? false;
+      final pendingAfter = (pendingBefore || filled) && dischargeSlot == null;
+      Duration? discharge;
+      if (dischargeSlot != null) {
+        discharge = filled && sparks.isNotEmpty
+            ? sparks.last.arrive + Motion.meterFullHold
+            : land;
+        arrivals.add(ArrivalCue(dischargeSlot, discharge + Motion.meterSpark));
+      }
+      meter = MeterCue(
+        facetsBefore: facetsBefore,
+        facetsAfter: facets(meterEvent?.to ?? meterBefore, pendingAfter),
+        sparks: sparks,
+        filled: filled,
+        discharge: discharge,
+        dischargeSlot: dischargeSlot,
+      );
+    }
 
     final texts = <ScoreTextCue>[
       if (clears.isNotEmpty && result.points > 0)
         ScoreTextCue(
           points: result.points,
-          start: land,
+          start: resolve,
           row: center.$1,
           col: center.$2,
           color: dominantOf(result.lines),
@@ -526,7 +784,7 @@ final class EventTimeline {
     final prismTexts = <PrismTextCue>[
       if (prismLines.isNotEmpty)
         PrismTextCue(
-          start: land,
+          start: resolve,
           row: center.$1,
           col: center.$2,
           color: prismLines.first.dominantColor!,
@@ -541,14 +799,32 @@ final class EventTimeline {
         : clears
               .map((c) => c.start + Motion.clearFlash + Motion.clearFade)
               .reduce((a, b) => a > b ? a : b);
-    final clearLength = clearEnd - land;
+    final clearLength = clearEnd - resolve;
     final lockUntil = clearLength >= const Duration(milliseconds: 200)
         ? clearEnd
         : Duration.zero;
 
+    // §4.3 Pristine: once the last cell has left the empty board.
+    final pristines = <PristineCue>[
+      if (result.eventsOf<Scored>().any((s) => s.breakdown.pristine > 0))
+        PristineCue(clears.isEmpty ? resolve : clearEnd),
+    ];
+    for (final pr in pristines) {
+      haptics.add(HapticCue(pr.start, HapticKind.heavy));
+    }
+
     var end = land;
     void extend(Duration d) {
       if (d > end) end = d;
+    }
+
+    if (recolor != null) extend(recolor.end);
+    if (meter != null) extend(meter.end);
+    for (final a in arrivals) {
+      extend(a.end);
+    }
+    for (final pr in pristines) {
+      extend(pr.end);
     }
 
     for (final s in squashes) {
@@ -598,6 +874,11 @@ final class EventTimeline {
       bursts: bursts,
       skyTints: skyTints,
       prismTexts: prismTexts,
+      recolor: recolor,
+      meter: meter,
+      arrivals: arrivals,
+      pristines: pristines,
+      resolveStart: resolve,
       lockUntil: lockUntil,
       end: end,
     );
@@ -682,6 +963,20 @@ final class EventTimeline {
   final List<BurstCue> bursts;
   final List<SkyTintCue> skyTints;
   final List<PrismTextCue> prismTexts;
+
+  /// A Prism Piece's recolor wave (S21), which [resolveStart] waits for.
+  final RecolorCue? recolor;
+
+  /// The Prism Meter's sparks, fill and discharge this move.
+  final MeterCue? meter;
+
+  /// Prism Pieces arriving in the tray (instead of a deal pop-in).
+  final List<ArrivalCue> arrivals;
+  final List<PristineCue> pristines;
+
+  /// When the move's resolution (fusions, clears, bursts, score) starts:
+  /// the landing, or the end of a Prism Piece's recolor wave.
+  final Duration resolveStart;
 
   /// Drops are held until this time (zero: never locked). A running
   /// hitstop locks them too (`EventPlayer.isLocked`).

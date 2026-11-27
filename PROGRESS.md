@@ -1,6 +1,6 @@
 # Progress
 **Current session:** S20 — Gem Burst & chain reactions   **Phase:** P4   **Status:** done
-**Next action:** S21 — Prism Meter, Prism Piece flow, Pristine (start ritual first).
+**Next action:** Resume S21 — Prism Meter, Prism Piece flow, Pristine (start ritual first). A WIP checkpoint (commit "S21: WIP checkpoint") holds partial work: lib/game/meter/, lib/game/vfx/prism_flow.dart, event_timeline/event_player/float_text changes. It builds for web and analyze is 0 issues; tests were not run. Check which S21 steps it covers before continuing.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none

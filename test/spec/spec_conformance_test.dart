@@ -323,6 +323,8 @@ void main() {
       expect(ms(Motion.meterSpark), 420);
       expect(ms(Motion.prismArrival), 600);
       expect(ms(Motion.pristine), 1200);
+      // SESSIONS S21 step 4: the recolor wave, 40 ms per cell.
+      expect(ms(Motion.recolorStagger), 40);
     });
 
     test('§4.4 streak / combo', () {

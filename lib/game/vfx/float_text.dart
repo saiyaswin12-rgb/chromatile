@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/painting.dart';
@@ -255,6 +256,145 @@ abstract final class FloatText {
     final at = Offset(-fill.width / 2, -fill.height / 2);
     outline.paint(canvas, at);
     fill.paint(canvas, at);
+    canvas.restore();
+  }
+
+  /// "PRISTINE" lettering size, dp (D052).
+  static const double pristineSize = 40;
+
+  static const String _pristine = 'PRISTINE';
+  static List<(TextPainter, TextPainter, TextPainter)>? _pristineLetters;
+
+  // Each letter in three layers: a dark outline with the lamp's glow, the
+  // gold glass body (lit from above), and a white specular top band.
+  static List<(TextPainter, TextPainter, TextPainter)> _pristineGlyphs() =>
+      _pristineLetters ??= [
+        for (final ch in _pristine.split(''))
+          () {
+            TextPainter make(TextStyle style) => TextPainter(
+              text: TextSpan(text: ch, style: style),
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+            )..layout();
+            final base = Typography.callout.copyWith(fontSize: pristineSize);
+            final h = pristineSize * 1.25;
+            return (
+              make(
+                base.copyWith(
+                  foreground: Paint()
+                    ..style = PaintingStyle.stroke
+                    ..strokeWidth = 4.5
+                    ..strokeJoin = StrokeJoin.round
+                    ..color = Color.lerp(Tokens.goldDeep, Tokens.bgDeep, 0.55)!,
+                  shadows: [
+                    Shadow(
+                      color: Tokens.bgDeep.withValues(alpha: 0.9),
+                      blurRadius: 12,
+                    ),
+                    Shadow(
+                      color: Tokens.lampWarm.withValues(alpha: 0.75),
+                      blurRadius: 26,
+                    ),
+                  ],
+                ),
+              ),
+              make(
+                base.copyWith(
+                  foreground: Paint()
+                    ..shader = ui.Gradient.linear(
+                      Offset(0, h * 0.18),
+                      Offset(0, h * 0.86),
+                      [
+                        Color.lerp(Tokens.gold, Tokens.textHigh, 0.55)!,
+                        Tokens.gold,
+                        Tokens.goldDeep,
+                        Color.lerp(Tokens.gold, Tokens.lampWarm, 0.5)!,
+                      ],
+                      const [0, 0.42, 0.78, 1],
+                    ),
+                ),
+              ),
+              make(
+                base.copyWith(
+                  foreground: Paint()
+                    ..shader = ui.Gradient.linear(
+                      Offset(0, h * 0.2),
+                      Offset(0, h * 0.5),
+                      [
+                        Tokens.textHigh.withValues(alpha: 0.75),
+                        Tokens.textHigh.withValues(alpha: 0),
+                      ],
+                    ),
+                ),
+              ),
+            );
+          }(),
+      ];
+
+  /// Paints "PRISTINE" (§4.3) in gold glass [t] seconds after its start,
+  /// centered at [center], over `Motion.pristine`: the letters pop in one
+  /// after another (1.6 → 1.0, `easeOutBack`), a light sweeps across the
+  /// word, and it fades over its last 300 ms (D052).
+  static void paintPristine(Canvas canvas, Offset center, double t) {
+    final total = _secs(Motion.pristine);
+    if (t < 0 || t >= total) return;
+    final glyphs = _pristineGlyphs();
+    const spacing = 2.0;
+    var width = -spacing;
+    for (final (_, body, _) in glyphs) {
+      width += body.width + spacing;
+    }
+    final height = glyphs.first.$2.height;
+    final fade = t > total - 0.3 ? (total - t) / 0.3 : 1.0;
+    canvas.saveLayer(
+      Rect.fromCenter(center: center, width: width + 140, height: height + 120),
+      Paint()..color = Color.fromRGBO(255, 255, 255, fade.clamp(0, 1)),
+    );
+    var x = center.dx - width / 2;
+    final top = center.dy - height / 2;
+    for (final (i, (outline, body, shine)) in glyphs.indexed) {
+      final lt = t - 0.055 * i;
+      if (lt > 0) {
+        final u = (lt / 0.2).clamp(0.0, 1.0);
+        final scale = 1.6 - 0.6 * Curves.easeOutBack.transform(u);
+        final cx = x + body.width / 2;
+        canvas
+          ..save()
+          ..translate(cx, center.dy)
+          ..scale(scale)
+          ..translate(-body.width / 2, top - center.dy);
+        canvas.saveLayer(
+          Rect.fromLTWH(-30, -30, body.width + 60, height + 60),
+          Paint()..color = Color.fromRGBO(255, 255, 255, u),
+        );
+        outline.paint(canvas, Offset.zero);
+        body.paint(canvas, Offset.zero);
+        shine.paint(canvas, Offset.zero);
+        canvas
+          ..restore()
+          ..restore();
+      }
+      x += body.width + spacing;
+    }
+    // A band of light sweeps across the word once the letters are in.
+    final sweep = (t - 0.55) / 0.35;
+    if (sweep > 0 && sweep < 1) {
+      final sx = center.dx - width / 2 - 40 + (width + 80) * sweep;
+      canvas.drawRect(
+        Rect.fromCenter(center: center, width: width + 60, height: height),
+        Paint()
+          ..blendMode = BlendMode.srcATop
+          ..shader = ui.Gradient.linear(
+            Offset(sx - 36, 0),
+            Offset(sx + 36, 0),
+            [
+              Tokens.textHigh.withValues(alpha: 0),
+              Tokens.textHigh.withValues(alpha: 0.8),
+              Tokens.textHigh.withValues(alpha: 0),
+            ],
+          ),
+      );
+    }
     canvas.restore();
   }
 
