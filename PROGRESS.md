@@ -1,6 +1,6 @@
 # Progress
 **Current session:** S24 — Phase 4 review, tuning, performance, automated play-test   **Phase:** P4   **Status:** done (steps 3 and 5 ⚠️), waiting at GATE-S24
-**Next action:** Wait for GATE-S24 (USER_ACTIONS). When it is ticked or waived: process FEEDBACK, then **first retry S24 steps 3 and 5 on mains power** (check `Get-CimInstance Win32_Battery` → BatteryStatus 2 = AC): web `storm_bench` (4 rows in `docs/reports/P4_playtest.md` §2), emulator `build/s24/storm-profile.apk`, then the P4 play-test with `build/s24/playtest4-profile.apk` (rebuild both if `lib/` changed); update P4_playtest.md, then S25.
+**Next action:** Wait for GATE-S24 (USER_ACTIONS). When it is ticked or waived: process FEEDBACK, then **first retry S24 steps 3 and 5 on mains power** (check `Get-CimInstance Win32_Battery` → BatteryStatus 2 = AC): web `storm_bench` (4 rows in `docs/reports/P4_playtest.md` §2), emulator `build/s24/storm-profile.apk` (not on disk: rebuild it), then the P4 play-test with `build/s24/playtest4-profile.apk` (rebuild both if `lib/` changed); update P4_playtest.md, then S25.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Partial steps (⚠️, retry at the next start):** S24 step 3 (frame profile) and step 5 (device play-test): host on battery, CPU throttled (D056)
 **Blocked tests (skipped after the cap):** none
