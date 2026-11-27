@@ -13,6 +13,7 @@ import '../../theme/tokens.dart';
 import '../board/board_renderer.dart';
 import '../game_layout.dart';
 import '../game_over_sequence.dart';
+import '../meter/prism_meter_renderer.dart';
 import '../tray/workbench.dart';
 import 'event_player.dart';
 import 'event_timeline.dart';
@@ -139,6 +140,70 @@ abstract final class VfxWarmUp {
       particles.paint(canvas);
       burstPlayer.paintOverParticles(canvas);
     }
+
+    // The Prism loop (S21): the meter's sparks, fill, ping and discharge,
+    // the Prism Piece's arrival with its dust, the recolor wave with the
+    // melting crystal, the Pristine light, shockwave and lettering.
+    final loop = EventTimeline(
+      meter: const MeterCue(
+        facetsBefore: 2,
+        facetsAfter: 0,
+        filled: true,
+        sparks: [
+          SparkCue(source: (4, 3.5), start: Duration.zero, facet: 2),
+          SparkCue(
+            source: (2, 2),
+            start: Duration.zero,
+            facet: 1,
+            color: ChromaColor.amber,
+          ),
+        ],
+        discharge: Duration(milliseconds: 300),
+        dischargeSlot: 2,
+      ),
+      arrivals: const [ArrivalCue(2, Duration.zero)],
+      recolor: const RecolorCue(
+        row: 4,
+        col: 3,
+        color: ChromaColor.tide,
+        start: Duration.zero,
+        cells: [RecolorCell(2, ChromaColor.ember, 0)],
+      ),
+      pristines: const [PristineCue(Duration.zero)],
+      end: const Duration(seconds: 2),
+    );
+    final loopPlayer = EventPlayer(particles: particles, layout: () => layout)
+      ..haptics.enabled = false
+      ..play(loop);
+    for (final t in const [0.03, 0.05, 0.2, 0.1, 0.3]) {
+      loopPlayer.update(t);
+      canvas
+        ..save()
+        ..translate(layout.board.left, layout.board.top);
+      loopPlayer.paintBoardEffects(
+        canvas,
+        layout.boardLayout,
+        dpr,
+        time: const Duration(milliseconds: 500),
+      );
+      canvas.restore();
+      particles.paint(canvas);
+      loopPlayer
+        ..paintOverParticles(canvas, time: const Duration(milliseconds: 500))
+        ..paintTexts(canvas);
+      PrismMeterRenderer.paint(
+        canvas,
+        PrismMeterGeometry.of(layout),
+        loopPlayer.meterView(facets: 2, charged: false),
+        time: const Duration(milliseconds: 500),
+      );
+    }
+    PrismMeterRenderer.paint(
+      canvas,
+      PrismMeterGeometry.of(layout),
+      const MeterView(fills: [1, 1, 0.5], pings: [-1, -1, 0.3], charged: 1),
+      time: Duration.zero,
+    );
 
     // The board and tray paths the S18 bench found compiling on first use:
     // squashing blocks (scaled atlas cells), gems, ice and stone, and the

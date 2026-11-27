@@ -54,12 +54,7 @@ class PrismMeterComponent extends Component
         ..save()
         ..translate(shake.dx, shake.dy);
     }
-    PrismMeterRenderer.paint(
-      canvas,
-      g,
-      view,
-      time: SceneClock.now(_elapsed),
-    );
+    PrismMeterRenderer.paint(canvas, g, view, time: SceneClock.now(_elapsed));
     if (shake != Offset.zero) canvas.restore();
   }
 }

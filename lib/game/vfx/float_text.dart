@@ -392,6 +392,7 @@ abstract final class FloatText {
               Tokens.textHigh.withValues(alpha: 0.8),
               Tokens.textHigh.withValues(alpha: 0),
             ],
+            const [0, 0.5, 1],
           ),
       );
     }

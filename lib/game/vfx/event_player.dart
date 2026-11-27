@@ -228,7 +228,12 @@ final class EventPlayer {
     }
     for (final pr in p.timeline.pristines) {
       if (!due(pr.start)) continue;
-      particles.fusionSparks(l.board.center, cell * 2.2, Tokens.gold, count: 24);
+      particles.fusionSparks(
+        l.board.center,
+        cell * 2.2,
+        Tokens.gold,
+        count: 24,
+      );
     }
   }
 
@@ -260,9 +265,7 @@ final class EventPlayer {
   /// meter glowing as charged; at the discharge every facet drains to
   /// what remains after the move (`Motion.meterDrain`).
   static MeterView meterAt(MeterCue m, Duration t) {
-    final fills = [
-      for (var i = 0; i < 3; i++) i < m.facetsBefore ? 1.0 : 0.0,
-    ];
+    final fills = [for (var i = 0; i < 3; i++) i < m.facetsBefore ? 1.0 : 0.0];
     final pings = [-1.0, -1.0, -1.0];
     for (final s in m.sparks) {
       if (t < s.arrive) continue;
@@ -333,11 +336,7 @@ final class EventPlayer {
         FloatText.paintNewBest(canvas, newBestCenter(l), _secs(p.t - b.start));
       }
       for (final pr in p.timeline.pristines) {
-        FloatText.paintPristine(
-          canvas,
-          l.board.center,
-          _secs(p.t - pr.start),
-        );
+        FloatText.paintPristine(canvas, l.board.center, _secs(p.t - pr.start));
       }
     }
   }

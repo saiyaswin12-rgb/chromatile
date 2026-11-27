@@ -405,3 +405,122 @@ void gemBurstScript(ChromatileGame game, Duration t) {
   final first = EventTimeline.build(r).bursts.first;
   _advance(game, first.start + first.hitstop + t);
 }
+
+// ── S21: the Prism loop ───────────────────────────────────────────────────
+
+/// Real (frame) time at which timeline [tl] reaches its time [t]: every
+/// hitstop that starts before [t] freezes the timeline while real time
+/// runs on (single freezes only: enough for the Prism scenes).
+Duration _realTime(EventTimeline tl, Duration t) {
+  var real = t;
+  for (final h in tl.hitstops) {
+    if (h.start < t) real += h.length;
+  }
+  return real;
+}
+
+/// Scene `meter_full` (S21, §4.3, §6.2): a mid-game run whose Prism Meter
+/// is full: the 3 facets lit and the arc glowing while the Prism Piece
+/// waits for the next deal ([t]: the breathing glow's moment).
+GameState meterFullState() => GameScreenLayoutScene.botRun(
+  SceneHarness.seed,
+  18,
+).copyWith(meter: 0, prismPending: true);
+
+/// The `meter_charge` preset (S21): the `prism_clear` board with the
+/// Prism Meter at 2 and only the tide `i3V` left in the tray. Dropping it
+/// at (2, 3) completes the Prism line in row 4, whose spark fills the 3rd
+/// facet; the tray is then empty, so the meter discharges into the new
+/// deal's 3rd slot and the Prism Piece arrives: the whole charge loop in
+/// one move.
+GameState meterChargeState() => prismClearState().copyWith(
+  tray: Tray(const [Piece(PieceShape.i3V, ChromaColor.tide), null, null]),
+  meter: 2,
+);
+
+void _meterChargeMove(ChromatileGame game) =>
+    _dragAndDrop(game, TraySlot.left, PieceShape.i3V, 2, 3);
+
+/// Scene `meter_charge` (S21): [t] of real time after the drop of
+/// [meterChargeState]'s move (the landing, the 70 ms Prism freeze, the
+/// spark's flight, the fill and ping, the discharge, the arrival).
+void meterChargeScript(ChromatileGame game, Duration t) {
+  _meterChargeMove(game);
+  _advance(game, t);
+}
+
+/// Scene `prism_piece_arrival` (§9.1 `prism_piece_arrival_t300`, §4.3):
+/// the same move as `meter_charge`, shown [t] into the Prism Piece's
+/// arrival in the tray (the slot's light burst, the turning descent, the
+/// rainbow dust; 600 ms).
+void prismArrivalScript(ChromatileGame game, Duration t) {
+  _meterChargeMove(game);
+  final tl = game.lastTimeline;
+  if (tl == null || tl.arrivals.isEmpty) return;
+  _advance(game, _realTime(tl, tl.arrivals.first.start + t));
+}
+
+/// The `prism_recolor` preset (S21, §2.6): row 4 reads
+/// ember-tide-amber-·-verdant-tide-orchid-tide; tide is the majority, so
+/// the Prism Piece dropped into the gap at (4, 3) turns the row tide (the
+/// wave runs outward 40 ms per cell) and completes a Prism line.
+GameState prismRecolorState() => GameState.start(
+  board: BoardState.fromAscii('''
+    .A....O.
+    .RR...O.
+    ......V.
+    OO..A.R.
+    RTA.VTOT
+    .V...AA.
+    .VV.R...
+    A...RR.T
+  '''),
+  tray: Tray(const [
+    Piece(PieceShape.o2, ChromaColor.ember),
+    Piece(PieceShape.l4C, ChromaColor.amber),
+    Piece.prism(),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 3480, best: 5600);
+
+/// Scene `prism_recolor` (§9.1 `prism_recolor_t120`): the Prism Piece is
+/// dropped at (4, 3); the scene shows [t] after its landing ends, i.e. t
+/// ms into the recolor wave (then the Prism Clear of row 4).
+void prismRecolorScript(ChromatileGame game, Duration t) {
+  _dragAndDrop(game, TraySlot.right, PieceShape.mono, 4, 3);
+  final tl = game.lastTimeline;
+  if (tl == null) return;
+  _advance(game, _realTime(tl, Motion.drop + t));
+}
+
+/// The `pristine` preset (S21, §2.5): only column 7 (rows 0–6) and row 7
+/// (columns 0–6) hold blocks, in mixed colors; an orchid mono at (7, 7)
+/// clears both lines and leaves the board empty: Pristine.
+GameState pristineState() => GameState.start(
+  board: BoardState.fromAscii('''
+    .......V
+    .......T
+    .......O
+    .......R
+    .......A
+    .......T
+    .......V
+    RAVTORA.
+  '''),
+  tray: Tray(const [
+    Piece(PieceShape.o2, ChromaColor.ember),
+    Piece(PieceShape.mono, ChromaColor.orchid),
+    Piece(PieceShape.l4C, ChromaColor.amber),
+  ]),
+  seed: SceneHarness.seed,
+).copyWith(score: 4620, best: 5600);
+
+/// Scene `pristine` (§9.1 `pristine_t600`, §4.3): the mono is dropped at
+/// (7, 7); the scene shows [t] after Pristine begins (the last cell has
+/// left): the gold flash, the slow shockwave, "PRISTINE" (1.2 s).
+void pristineScript(ChromatileGame game, Duration t) {
+  _dragAndDrop(game, TraySlot.middle, PieceShape.mono, 7, 7);
+  final tl = game.lastTimeline;
+  if (tl == null || tl.pristines.isEmpty) return;
+  _advance(game, _realTime(tl, tl.pristines.first.start + t));
+}

@@ -191,6 +191,9 @@ class ChromatileGame extends FlameGame {
     VfxWarmUp.run(l, _dpr);
   }
 
+  /// The timeline of the last accepted move (scenes, tests).
+  EventTimeline? lastTimeline;
+
   /// Plays [slot] at ([row], [col]) (the piece's top-left); returns the
   /// engine's result. Rejected moves leave [state] unchanged.
   ResolutionResult place(TraySlot slot, int row, int col) {
@@ -209,6 +212,7 @@ class ChromatileGame extends FlameGame {
         bigClearLines: engine.config.bigClearLines,
       );
       player.play(timeline);
+      lastTimeline = timeline;
       // The score counts up as the move resolves (after the landing, or a
       // Prism Piece's recolor wave).
       ticker.countTo(next.score, delay: timeline.resolveStart);

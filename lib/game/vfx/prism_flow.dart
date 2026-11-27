@@ -66,7 +66,10 @@ abstract final class PrismFlow {
   /// (or falls) from its source first, swinging slightly outward, then
   /// curves into its target.
   static Offset flightAt(Offset a, Offset b, double u) {
-    final control = Offset(a.dx + (a.dx - b.dx) * 0.25, b.dy + (a.dy - b.dy) * 0.4);
+    final control = Offset(
+      a.dx + (a.dx - b.dx) * 0.25,
+      b.dy + (a.dy - b.dy) * 0.4,
+    );
     final v = 1 - u;
     return a * (v * v) + control * (2 * v * u) + b * (u * u);
   }
@@ -117,17 +120,18 @@ abstract final class PrismFlow {
         p,
         glow,
         plus
-          ..shader = ui.Gradient.radial(p, glow, [
-            Tokens.textHigh.withValues(alpha: 0.95),
-            tint(u).withValues(alpha: 0.55),
-            tint(u).withValues(alpha: 0),
-          ], const [0, 0.3, 1]),
+          ..shader = ui.Gradient.radial(
+            p,
+            glow,
+            [
+              Tokens.textHigh.withValues(alpha: 0.95),
+              tint(u).withValues(alpha: 0.55),
+              tint(u).withValues(alpha: 0),
+            ],
+            const [0, 0.3, 1],
+          ),
       )
-      ..drawCircle(
-        p,
-        cell * 0.11 * scale,
-        Paint()..color = Tokens.textHigh,
-      );
+      ..drawCircle(p, cell * 0.11 * scale, Paint()..color = Tokens.textHigh);
   }
 
   // ── Arrival ────────────────────────────────────────────────────────────
@@ -178,17 +182,23 @@ abstract final class PrismFlow {
                 Tokens.textHigh.withValues(alpha: 0.75 * fade),
                 Tokens.lampWarm.withValues(alpha: 0),
               ],
+              const [0, 0.5, 1],
             ),
         )
         ..drawCircle(
           s,
           tc * (0.8 + 2.2 * e),
           plus
-            ..shader = ui.Gradient.radial(s, tc * (0.8 + 2.2 * e), [
-              Tokens.textHigh.withValues(alpha: 0.65 * fade),
-              Tokens.lampWarm.withValues(alpha: 0.3 * fade),
-              Tokens.lampWarm.withValues(alpha: 0),
-            ], const [0, 0.4, 1]),
+            ..shader = ui.Gradient.radial(
+              s,
+              tc * (0.8 + 2.2 * e),
+              [
+                Tokens.textHigh.withValues(alpha: 0.65 * fade),
+                Tokens.lampWarm.withValues(alpha: 0.3 * fade),
+                Tokens.lampWarm.withValues(alpha: 0),
+              ],
+              const [0, 0.4, 1],
+            ),
         );
     }
 
@@ -310,11 +320,16 @@ abstract final class PrismFlow {
       board.cell * 1.3,
       Paint()
         ..blendMode = BlendMode.plus
-        ..shader = ui.Gradient.radial(rect.center, board.cell * 1.3, [
-          Tokens.textHigh.withValues(alpha: 0.8 * flash),
-          sw.glow.withValues(alpha: 0.35 * flash),
-          sw.glow.withValues(alpha: 0),
-        ], const [0, 0.35, 1]),
+        ..shader = ui.Gradient.radial(
+          rect.center,
+          board.cell * 1.3,
+          [
+            Tokens.textHigh.withValues(alpha: 0.8 * flash),
+            sw.glow.withValues(alpha: 0.35 * flash),
+            sw.glow.withValues(alpha: 0),
+          ],
+          const [0, 0.35, 1],
+        ),
     );
   }
 
@@ -336,13 +351,21 @@ abstract final class PrismFlow {
           ? Curves.easeOut.transform(f / rise)
           : 1 - Curves.easeIn.transform((f - rise) / (1 - rise));
       canvas.drawRRect(
-        RRect.fromRectAndRadius(bounds, const Radius.circular(Tokens.boardRadius)),
+        RRect.fromRectAndRadius(
+          bounds,
+          const Radius.circular(Tokens.boardRadius),
+        ),
         plus
-          ..shader = ui.Gradient.radial(c, bounds.width * 0.75, [
-            Tokens.textHigh.withValues(alpha: 0.55 * k),
-            Tokens.gold.withValues(alpha: 0.5 * k),
-            Tokens.goldDeep.withValues(alpha: 0.25 * k),
-          ], const [0, 0.45, 1]),
+          ..shader = ui.Gradient.radial(
+            c,
+            bounds.width * 0.75,
+            [
+              Tokens.textHigh.withValues(alpha: 0.55 * k),
+              Tokens.gold.withValues(alpha: 0.5 * k),
+              Tokens.goldDeep.withValues(alpha: 0.25 * k),
+            ],
+            const [0, 0.45, 1],
+          ),
       );
     }
     // The slow shockwave: a gold ring easing out to past the board.

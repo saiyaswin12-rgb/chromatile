@@ -138,6 +138,13 @@ abstract final class PrismMeterRenderer {
     for (final c in ChromaColor.values) Tokens.swatch(c).glow,
   ];
 
+  // Even stops for the spectrum plus its first color again (a seamless
+  // repeat).
+  static final List<double> _spectrumStops = [
+    for (var i = 0; i <= ChromaColor.values.length; i++)
+      i / ChromaColor.values.length,
+  ];
+
   /// Paints the meter [view] of [g] at [time].
   static void paint(
     Canvas canvas,
@@ -257,11 +264,16 @@ abstract final class PrismMeterRenderer {
         l * 1.25,
         Paint()
           ..blendMode = BlendMode.plus
-          ..shader = ui.Gradient.radial(c, l * 1.25, [
-            Tokens.textHigh.withValues(alpha: halo * 0.55),
-            Tokens.lampWarm.withValues(alpha: halo * 0.30),
-            Tokens.lampWarm.withValues(alpha: 0),
-          ], const [0, 0.35, 1]),
+          ..shader = ui.Gradient.radial(
+            c,
+            l * 1.25,
+            [
+              Tokens.textHigh.withValues(alpha: halo * 0.55),
+              Tokens.lampWarm.withValues(alpha: halo * 0.30),
+              Tokens.lampWarm.withValues(alpha: 0),
+            ],
+            const [0, 0.35, 1],
+          ),
       );
     }
 
@@ -292,16 +304,14 @@ abstract final class PrismMeterRenderer {
     canvas.drawPath(
       path,
       Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(0, -l / 2),
-          Offset(0, l / 2),
-          [
-            Color.lerp(Tokens.bgGlow, Tokens.bgDeep, 0.35)!.withValues(
-              alpha: 0.92,
-            ),
-            Tokens.bgDeep.withValues(alpha: 0.95),
-          ],
-        ),
+        ..shader = ui.Gradient.linear(Offset(0, -l / 2), Offset(0, l / 2), [
+          Color.lerp(
+            Tokens.bgGlow,
+            Tokens.bgDeep,
+            0.35,
+          )!.withValues(alpha: 0.92),
+          Tokens.bgDeep.withValues(alpha: 0.95),
+        ]),
     );
 
     // Spectral light rising from the base to the fill level, its bands
@@ -320,7 +330,7 @@ abstract final class PrismMeterRenderer {
               Offset(0, l / 2 - phase),
               Offset(0, -l / 2 - phase),
               [..._spectrum, _spectrum.first],
-              null,
+              _spectrumStops,
               TileMode.repeated,
             ),
         )
@@ -336,6 +346,7 @@ abstract final class PrismMeterRenderer {
                 Tokens.textHigh.withValues(alpha: 0.62 + 0.2 * charged),
                 Tokens.textHigh.withValues(alpha: 0),
               ],
+              const [0, 0.5, 1],
             ),
         );
       // The fill's bright meniscus while it is still rising.

@@ -152,6 +152,24 @@ abstract final class SceneHarness {
       initial: gemBurstState,
       script: (game) => gemBurstScript(game, s.t),
     ),
+    'meter_full': (context, s) =>
+        const GameScreenLayoutScene(initial: meterFullState),
+    'meter_charge': (context, s) => GameScreenLayoutScene(
+      initial: meterChargeState,
+      script: (game) => meterChargeScript(game, s.t),
+    ),
+    'prism_piece_arrival': (context, s) => GameScreenLayoutScene(
+      initial: meterChargeState,
+      script: (game) => prismArrivalScript(game, s.t),
+    ),
+    'prism_recolor': (context, s) => GameScreenLayoutScene(
+      initial: prismRecolorState,
+      script: (game) => prismRecolorScript(game, s.t),
+    ),
+    'pristine': (context, s) => GameScreenLayoutScene(
+      initial: pristineState,
+      script: (game) => pristineScript(game, s.t),
+    ),
     'play_bench': (context, s) => const PlayBenchScene(),
     'chain_bench': (context, s) => const ChainBenchScene(),
   };

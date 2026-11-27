@@ -714,13 +714,16 @@ final class EventTimeline {
             (
               result.lines
                       .map(
-                        (l) => l.axis == LineAxis.row ? l.index.toDouble() : 3.5,
+                        (l) =>
+                            l.axis == LineAxis.row ? l.index.toDouble() : 3.5,
                       )
                       .reduce((a, b) => a + b) /
                   lines,
               result.lines
                       .map(
-                        (l) => l.axis == LineAxis.column ? l.index.toDouble() : 3.5,
+                        (l) => l.axis == LineAxis.column
+                            ? l.index.toDouble()
+                            : 3.5,
                       )
                       .reduce((a, b) => a + b) /
                   lines,
@@ -731,7 +734,8 @@ final class EventTimeline {
       ];
       final sparks = <SparkCue>[];
       for (final (i, (source, start, color)) in sources.indexed) {
-        final at = sparks.isEmpty || start >= sparks.last.start + Motion.meterSparkGap
+        final at =
+            sparks.isEmpty || start >= sparks.last.start + Motion.meterSparkGap
             ? start
             : sparks.last.start + Motion.meterSparkGap;
         sparks.add(
@@ -809,9 +813,6 @@ final class EventTimeline {
       if (result.eventsOf<Scored>().any((s) => s.breakdown.pristine > 0))
         PristineCue(clears.isEmpty ? resolve : clearEnd),
     ];
-    for (final pr in pristines) {
-      haptics.add(HapticCue(pr.start, HapticKind.heavy));
-    }
 
     var end = land;
     void extend(Duration d) {

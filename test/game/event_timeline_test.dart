@@ -67,7 +67,10 @@ void main() {
       expect(t.deals, isEmpty);
       // Locked until the last cell has flashed and faded (≥ 200 ms clear).
       expect(t.lockUntil, ms(120 + 18 * 7 + 40 + 200));
-      expect(t.end, t.lockUntil + Motion.shardLifeMax);
+      // The clear empties the board: Pristine (S21) starts once the last
+      // cell has left and is the longest part of the move.
+      expect(t.pristines.single.start, t.lockUntil);
+      expect(t.end, t.lockUntil + Motion.pristine);
     });
 
     test('a placement without a clear: squash ripple, no lock, no shake', () {

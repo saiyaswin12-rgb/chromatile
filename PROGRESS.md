@@ -1,6 +1,6 @@
 # Progress
-**Current session:** S20 — Gem Burst & chain reactions   **Phase:** P4   **Status:** done
-**Next action:** Resume S21 — Prism Meter, Prism Piece flow, Pristine (start ritual first). A WIP checkpoint (commit "S21: WIP checkpoint") holds partial work: lib/game/meter/, lib/game/vfx/prism_flow.dart, event_timeline/event_player/float_text changes. It builds for web and analyze is 0 issues; tests were not run. Check which S21 steps it covers before continuing.
+**Current session:** S21 — Prism Meter, Prism Piece flow, Pristine   **Phase:** P4   **Status:** done
+**Next action:** S22 — Streak system visuals (start ritual first).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none
@@ -27,7 +27,7 @@
 - ✅ S18 — Phase 3 review, profiling, automated play-test (P3.7 P3.8) 🚦 GATE-S18
 - ✅ S19 — Hitstop system, Gem Fusion VFX, Prism Clear VFX (P4.1 (part 1))
 - ✅ S20 — Gem Burst & chain reactions (P4.1 (part 2))
-- [ ] S21 — Prism Meter, Prism Piece flow, Pristine (P4.2 P4.4)
+- ✅ S21 — Prism Meter, Prism Piece flow, Pristine (P4.2 P4.4)
 - [ ] S22 — Streak system visuals (P4.3)
 - [ ] S23 — Balancing re-run & tuning proposal (P4.5)
 - [ ] S24 — Phase 4 review, tuning, performance, automated play-test (P4.6 P4.7) 🚦 GATE-S24
@@ -63,16 +63,12 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S20: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅ · step 8 ✅
-- Start ritual: no new FEEDBACK; analyze 0, 392 tests green.
-- Step 1: `shaders/ripple.frag` (center, radius, strength, time per ripple ×4, chromatic aberration) as a post-process: `GameLayer` (`lib/game/vfx/ripple.dart`) wraps sky, board, tray and effects (the dragged piece stays above). Impeller: `ImageFilter.shader` on a saveLayer; web: exact `toImageSync` path for frozen scenes only, light+fringe overlay in live play (CanvasKit readback cost 8–44 ms/frame). No OpenGLES y-flip (found upside down on the emulator).
-- Step 2: `BurstCue`: per-wave hitstop 90 + 30/depth ≤ 180 ms, crystal kept until its wave then swell+flash+shards, 4 beams from the crystal's edges (200 ms, above the particles), ripple to 1.5 board widths over 450 ms at 0.025, 3 px aberration over 250 ms.
-- Step 3: waves 120 ms apart; `BurstCue.pitchSemitones` = 2 × (depth − 1) for S27.
-- Step 4: `gem_burst` preset/scene (scripted depth-3 chain orchid → verdant → tide) + live `chain_bench`.
-- Step 5: `test/game/gem_burst_test.dart` (12) + 1 ScoreTicker test; 405 total. Fixed a latent S17 bug: `ScoreTicker` notified during Flame's `update(0)` inside the GameWidget build.
-- Step 6: `gem_burst_t200` + strip reviewed, 3 iterations, all scores ≥ 4; Android capture matches. D051.
-- Step 7: web profile chain: 6/1017 frames over 16.6 ms, all first-use (chains 3–8: 0); emulator raster avg 42 ms (overhead-bound; filter ≈ +19 ms there) → UA-002 (optional real phone).
-- **For S21:** draw new light effects above the particles (`paintOverParticles`) and add them to `VfxWarmUp`. The burst center (`BurstCue` + `gemRectAt`) is the Meter spark source for "the burst Gem". First-use hitches of the first chain after load go to S24 with the S18 first-placement hitch. A heavy saveLayer over the whole screen costs ~19 ms on the emulator; keep new full-screen passes out of steady state.
+S21: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
+- Start ritual: no new FEEDBACK, no open gate. Resumed from the `S21: WIP checkpoint` commit (steps 1–5 coded, untested): 5 tests were red — 3 gradients with 3+ colors and no stops threw in paint (meter, arrival slit, PRISTINE sweep), and the S16 2-line fixture now empties the board (Pristine). Fixed both; the Pristine heavy haptic was dropped (§4.8 has no Pristine row).
+- Steps 1–5: meter on the board's top edge, sparks per charge source (420 ms), fill + ping, full hold, discharge into the slot, 600 ms arrival with rainbow dust, 40 ms/cell recolor wave that holds the move's resolution (`EventTimeline.resolveStart`), Pristine flash + slow shockwave + gold-glass lettering. All in D052.
+- Step 6: scenes `meter_full`, `meter_charge` (extra: the whole charge loop), `prism_piece_arrival_t300`, `prism_recolor_t120`, `pristine_t600` + 4 strips, reviewed (P4.md), all scores ≥ 4 on the first iteration; `meter_charge_strip` shows the loop as one continuous sequence (exit criterion). 13 new tests (`test/game/prism_flow_test.dart`, incl. the full loop on the real game screen); 418 green.
+- Warm-up: the new effects are drawn in `VfxWarmUp`. `ChromatileGame.lastTimeline` added for scenes/tests.
+- **For S22:** the combo badge goes at the board's upper-right corner; the meter sits on the top-center edge (arc ≈ 2.3 cells wide), so keep the badge clear of it. Streak sky warmth uses the S08 `SkyParams` uniform. The Pristine shockwave uses one of the 4 ripple slots. First-use hitches stay an S24 item.
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -115,9 +111,9 @@ S20: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [x] P3.8 A profile build on the emulator: report frame times.
 ### Phase 4 — Color Alchemy Mechanics & VFX
 - [x] P4.1 Gem Fusion VFX, Prism Clear (with hitstop, spectral beam and sky tint), and Gem Burst (with …
-- [ ] P4.2 Prism Meter UI (the 3 facet arc), the spark flight, and Prism Piece arrival and placement.
+- [x] P4.2 Prism Meter UI (the 3 facet arc), the spark flight, and Prism Piece arrival and placement.
 - [ ] P4.3 Streak: combo badge, rim intensity, `rim_fire.frag` at streak 4 or more, and the streak-break …
-- [ ] P4.4 Pristine sequence.
+- [x] P4.4 Pristine sequence.
 - [ ] P4.5 Re-run `tool/simulate.dart` (built in P1.10) with the rules as they now stand, including any …
 - [ ] P4.6 Scenes `prism_clear_t150`, `gem_burst_t200`, `combo_streak5`, plus motion strips for each. Run …
 - [ ] P4.7 Profile a 3-depth chain and confirm the §4.9 budget.
@@ -189,3 +185,4 @@ S20: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-20 | S18 — P3.7 P3.8 | Steps 1–8 ✅. P3 scenes + 4 feel strips recaptured and scored (all ≥ 4); real-gesture play-test 20/20 runs (589 drags on target, replays equal); frame profile on emulator (overhead-dominated) and web profile (1/692 frames over budget after the new VfxWarmUp; first-placement hitch → S24); P3_playtest.md and P3.md written; debug APK + web build for the user. Auto decision D048. USER_ACTIONS: GATE-S18 opened. Stopped at the gate. |
 | 2026-11-20 | S19 — P4.1 (part 1) | Steps 1–7 ✅. GATE-S18 feedback processed (no change, D049). Hitstop (nested, capped, game time only), Gem Fusion VFX (slide, flash, 0.8→1.08→1.0 pop, glow ring), Prism Clear VFX (70 ms freeze, spectral beam splitting into 5 bands above the particles, rainbow shards, sky tint, PRISM ×4), warm-up extended; 14 new tests; `gem_fusion_t140` and `prism_clear_t150` + strips reviewed, all scores ≥ 4 (prism: 3 iterations). Auto decision D050. No new USER_ACTIONS items. Next: S20. |
 | 2026-11-20 | S20 — P4.1 (part 2) | Steps 1–8 ✅. `ripple.frag` post-process (`GameLayer`: Impeller image filter on Android; web exact for frozen scenes, overlay live), Gem Burst waves with per-wave hitstop, crystal swell/shatter, 4 beams, ripple, chromatic aberration, chain timing + stored pitch; depth-3 `gem_burst` scene and live `chain_bench`; 13 new tests (405); ScoreTicker build-time notify bug fixed; `gem_burst_t200` + strip reviewed (3 iterations, all ≥ 4), Android capture matches; web chain 6/1017 frames over budget (first use only). Auto decision D051. USER_ACTIONS: UA-002 (optional real-phone chain bench). Next: S21. |
+| 2026-11-27 | S21 — P4.2 P4.4 | Steps 1–7 ✅. Resumed the WIP checkpoint; fixed 3 stop-less gradients and the Pristine-affected S16 test. Prism Meter (3 crystal facets on a brass arc), charge sparks, full hold and discharge, Prism Piece arrival with rainbow dust, 40 ms/cell recolor wave gating the move, Pristine (gold flash, slow shockwave, gold-glass lettering); 5 scenes + 4 strips reviewed, all ≥ 4; 13 new tests (418). Auto decision D052. No new USER_ACTIONS items. Next: S22. |
