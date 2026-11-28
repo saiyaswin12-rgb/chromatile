@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/animation.dart' show Curves;
 
+import '../../core/model/board_state.dart';
 import '../../core/model/cell.dart';
 import '../../core/model/chroma_color.dart';
 import '../../services/haptics_service.dart';
@@ -304,6 +305,17 @@ final class EventPlayer {
     for (final c in ChromaColor.values) Tokens.swatch(c).glow,
   ];
 
+  /// Where a "CHAIN ×N" callout is centered (board coordinates): 0.55 cell
+  /// above its gem's 2×2, or below it for a gem on the top row.
+  static Offset chainAnchor(BoardLayout board, ChainTextCue cue) {
+    final a = board.cellRect(cue.row, cue.col);
+    final b = board.cellRect(cue.row + 1, cue.col + 1);
+    return Offset(
+      (a.left + b.right) / 2,
+      cue.row == 0 ? b.bottom + board.cell * 0.55 : a.top - board.cell * 0.55,
+    );
+  }
+
   /// Where "NEW BEST" and its confetti appear: centered just below the
   /// HUD score (screen coordinates).
   static Offset newBestCenter(GameScreenLayout l) =>
@@ -334,6 +346,17 @@ final class EventPlayer {
           l.board.topLeft +
               rect.center -
               Offset(0, l.cell * 0.4 + FloatText.prismGap),
+          _secs(p.t - cue.start),
+          screenWidth: l.screen.width,
+        );
+      }
+      // S24b: "CHAIN ×N" just above the wave's first gem (below it when
+      // the gem touches the top edge, under the Prism Meter).
+      for (final cue in p.timeline.chainTexts) {
+        FloatText.paintChain(
+          canvas,
+          cue,
+          l.board.topLeft + chainAnchor(l.boardLayout, cue),
           _secs(p.t - cue.start),
           screenWidth: l.screen.width,
         );
@@ -536,16 +559,43 @@ final class EventPlayer {
     return o;
   }
 
+  /// Whether clear [c] is still drawn at its timeline's time [t]: until it
+  /// has faded, unless it has flashed and [current] (the board on screen)
+  /// holds a newer block there, which replaces it (S24b, D058).
+  static bool _drawsLeaving(ClearCue c, Duration t, BoardState? current) {
+    final u = t - c.start;
+    if (u >= Motion.clearFlash + Motion.clearFade) return false;
+    return u < Motion.clearFlash ||
+        !(current?.cellAt(c.cell.row, c.cell.col).isFilled ?? false);
+  }
+
+  /// Whether a colored cell leaving the board is drawn at ([row], [col])
+  /// now, on [current] (tests; [paintBoardEffects] draws the same cells).
+  bool showsLeaving(int row, int col, {BoardState? current}) => _active.any(
+    (p) => p.timeline.clears.any(
+      (c) =>
+          c.cell.row == row &&
+          c.cell.col == col &&
+          c.color != null &&
+          c.gemId == null &&
+          _drawsLeaving(c, p.t, current),
+    ),
+  );
+
   /// Paints the cells still leaving the board and the line beams (board
   /// coordinates, above the blocks): before its start a cell sits intact;
   /// then a 40 ms flash to `light` + `textHigh` at 60%; then it scales to
-  /// 1.18 and turns ±6° while fading out over 200 ms (`easeInCubic`).
+  /// 1.18 and turns ±6° while fading out over 200 ms (`easeInCubic`). A
+  /// fading cell where [current] (the board on screen) already holds a
+  /// newer block is not drawn: since S24b the next piece may land once the
+  /// cells have flashed, and its block replaces the fading one.
   void paintBoardEffects(
     Canvas canvas,
     BoardLayout board,
     double dpr, {
     bool glyphs = false,
     Duration time = Duration.zero,
+    BoardState? current,
   }) {
     if (_active.isEmpty) return;
     final cells = <AtlasCell>[];
@@ -557,8 +607,8 @@ final class EventPlayer {
         final color = c.color;
         // Ice and stone: shards only; a bursting gem's cells: its crystal.
         if (color == null || c.gemId != null) continue;
+        if (!_drawsLeaving(c, p.t, current)) continue;
         final u = _secs(p.t - c.start);
-        if (u >= flash + fade) continue;
         final rect = board.cellRect(c.cell.row, c.cell.col);
         final variant = BlockSkin.variantFor(
           c.cell.row,

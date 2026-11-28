@@ -3,6 +3,7 @@ import 'package:chromatile/debug/scenes/game_scenes.dart';
 import 'package:chromatile/game/game_layout.dart';
 import 'package:chromatile/game/vfx/event_player.dart';
 import 'package:chromatile/game/vfx/event_timeline.dart';
+import 'package:chromatile/game/vfx/float_text.dart';
 import 'package:chromatile/game/vfx/particles.dart';
 import 'package:chromatile/game/vfx/ripple.dart';
 import 'package:chromatile/services/haptics_service.dart';
@@ -72,14 +73,15 @@ void main() {
   });
 
   group('Gem Burst chain timing (§4.3)', () {
-    test('wave k starts k × 120 ms after the line clear\'s last cell', () {
+    test('wave k starts k × 80 ms after the sweep reaches the first gem', () {
       final t = EventTimeline.build(chain());
-      // Row 6 from the drop center (6, 4): its farthest cell, (6, 0) (a
-      // cell of Gem A), is 4 cells away.
-      final lineEnd = Motion.drop + Motion.clearStagger * 4;
+      // Row 6 from the drop center (6, 4): the sweep reaches Gem A at its
+      // nearest cell in the row, (6, 1), 3 cells away (S24b, D058: the
+      // waves used to wait for the line's farthest cell).
+      final hit = Motion.drop + Motion.clearStagger * 3;
       expect(
         [for (final b in t.bursts) b.start],
-        [lineEnd + ms(120), lineEnd + ms(240), lineEnd + ms(360)],
+        [hit + ms(80), hit + ms(160), hit + ms(240)],
       );
       // Each wave starts exactly one chainWaveDelay after the previous.
       for (var i = 1; i < t.bursts.length; i++) {
@@ -90,18 +92,56 @@ void main() {
       }
     });
 
-    test('each wave freezes 90 ms + 30 ms per extra depth, capped', () {
+    test('each wave freezes 50 ms + 10 ms per extra depth, capped', () {
       final t = EventTimeline.build(chain());
       expect(
         [for (final h in t.hitstops) h.start],
         [for (final b in t.bursts) b.start],
       );
-      expect(
-        [for (final h in t.hitstops) h.length],
-        [ms(90), ms(120), ms(150)],
+      expect([for (final h in t.hitstops) h.length], [ms(50), ms(60), ms(70)]);
+      expect(Motion.burstHitstopFor(4), ms(80));
+      expect(Motion.burstHitstopFor(5), ms(90));
+      expect(Motion.burstHitstopFor(9), ms(90));
+    });
+
+    test('a CHAIN ×N callout from wave 2, each replacing the last (S24b)', () {
+      final t = EventTimeline.build(chain());
+      final [b1, b2, b3] = t.bursts;
+      expect(b1.depth, 1);
+      // No callout for the first wave: one burst is not a chain yet.
+      expect([for (final c in t.chainTexts) c.label], ['CHAIN ×2', 'CHAIN ×3']);
+      final [x2, x3] = t.chainTexts;
+      // ×2 over Gem B from wave 2 until ×3 takes over at wave 3, over Gem C.
+      expect((x2.start, x2.until, x2.row, x2.col), (b2.start, b3.start, 1, 1));
+      expect(x2.color, ChromaColor.verdant);
+      expect(x2.cut, isTrue);
+      expect((x3.start, x3.row, x3.col), (b3.start, 2, 5));
+      expect(x3.until, b3.start + Motion.chainText);
+      expect(x3.color, ChromaColor.tide);
+      expect(x3.cut, isFalse);
+      expect(t.end, greaterThanOrEqualTo(x3.until));
+      // Bigger at every wave.
+      expect(FloatText.chainSize(2), lessThan(FloatText.chainSize(3)));
+      expect(FloatText.chainSize(9), 36);
+    });
+
+    test('a single burst shows no CHAIN callout', () {
+      final (_, r) = play(
+        stateOf('''
+          ........
+          ........
+          ........
+          ........
+          ........
+          ........
+          tt......
+          ttRRRRR.
+        ''', left: piece(PieceShape.mono, ChromaColor.ember)),
+        7,
+        7,
       );
-      expect(Motion.burstHitstopFor(4), ms(180));
-      expect(Motion.burstHitstopFor(9), ms(180));
+      expect(r.maxChainDepth, 1);
+      expect(EventTimeline.build(r).chainTexts, isEmpty);
     });
 
     test('a heavy haptic per wave and +2 semitones per wave', () {
@@ -162,7 +202,8 @@ void main() {
       final b = t.bursts.single;
       expect(b.formsAt, Motion.drop + Motion.fusionSlide);
       expect(b.shownFrom, b.formsAt);
-      expect(b.start, greaterThan(b.formsAt!));
+      // It bursts one wave delay after it has formed (S24b, D058).
+      expect(b.start, b.formsAt! + Motion.chainWaveDelay);
     });
   });
 
@@ -177,8 +218,8 @@ void main() {
       expect(player.isLocked, isTrue);
       expect(h.played.where((k) => k == HapticKind.heavy), isEmpty);
       expect(player.distortion, isNull); // the freeze shows no ripple yet
-      // The 90 ms freeze, then the burst.
-      run(player, 0.09 + 1 / 240);
+      // The 50 ms freeze, then the burst.
+      run(player, 0.05 + 1 / 240);
       expect(player.hitstop.active, isFalse);
       expect(h.played.where((k) => k == HapticKind.heavy), hasLength(1));
       final d = player.distortion!;

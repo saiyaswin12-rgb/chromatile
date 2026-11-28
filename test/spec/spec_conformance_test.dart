@@ -307,10 +307,12 @@ void main() {
       expect(ms(Motion.fusionPop), 280);
       expect(Motion.fusionPopCurve, Curves.elasticOut);
       expect(Motion.fusionScaleKeys, [0.8, 1.08, 1]);
-      expect((ms(Motion.prismHitstop), ms(Motion.prismBeam)), (70, 260));
+      // S24b pacing pass (D058): Prism hitstop 70 → 50 ms; burst hitstop
+      // 90 + 30/depth ≤ 180 → 50 + 10/depth ≤ 90 ms.
+      expect((ms(Motion.prismHitstop), ms(Motion.prismBeam)), (50, 260));
       expect(
         [for (var d = 1; d <= 6; d++) ms(Motion.burstHitstopFor(d))],
-        [90, 120, 150, 180, 180, 180],
+        [50, 60, 70, 80, 90, 90],
       );
       expect(ms(Motion.burstRipple), 450);
       expect(Motion.burstRippleRadiusBoards, 1.5);
@@ -318,13 +320,13 @@ void main() {
       expect(ms(Motion.burstBeams), 200);
       expect(Motion.burstAberration, 3);
       expect(ms(Motion.burstAberrationDecay), 250);
-      expect(ms(Motion.chainWaveDelay), 120);
+      expect(ms(Motion.chainWaveDelay), 80); // S24b: 120 → 80
       expect(Motion.chainPitchSemitones, 2);
-      expect(ms(Motion.meterSpark), 420);
-      expect(ms(Motion.prismArrival), 600);
+      expect(ms(Motion.meterSpark), 280); // S24b: 420 → 280
+      expect(ms(Motion.prismArrival), 400); // S24b: 600 → 400
       expect(ms(Motion.pristine), 1200);
-      // SESSIONS S21 step 4: the recolor wave, 40 ms per cell.
-      expect(ms(Motion.recolorStagger), 40);
+      // SESSIONS S21 step 4: the recolor wave, 30 ms per cell (S24b: 40).
+      expect(ms(Motion.recolorStagger), 30);
     });
 
     test('§4.4 streak / combo', () {

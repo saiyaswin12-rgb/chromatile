@@ -237,7 +237,8 @@ abstract final class FloatText {
           (t / _secs(Motion.floatFade)).clamp(0.0, 1.0),
         );
     final fade = t > total - 0.25 ? (total - t) / 0.25 : 1.0;
-    final half = fill.width / 2 + 10;
+    // Clamped on screen at its current (punched) size (S24b).
+    final half = fill.width * pop / 2 + 10;
     final cx = anchor.dx
         .clamp(half, math.max(half, screenWidth - half))
         .toDouble();
@@ -256,6 +257,119 @@ abstract final class FloatText {
     final at = Offset(-fill.width / 2, -fill.height / 2);
     outline.paint(canvas, at);
     fill.paint(canvas, at);
+    canvas.restore();
+  }
+
+  /// "CHAIN ×N" lettering size for chain wave [depth], dp: 24 at ×2, 4
+  /// more per wave, at most 36 (S24b, D058).
+  static double chainSize(int depth) =>
+      math.min(36, 24 + 4.0 * math.max(0, depth - 2));
+
+  static final Map<
+    String,
+    (TextPainter, TextPainter, TextPainter, TextPainter)
+  >
+  _chainCache = {};
+
+  /// Paints "CHAIN ×N" (S24b) [t] seconds after its start, centered at
+  /// [anchor]: lettered like "PRISM ×4" (the gem's `glow` with a gold
+  /// outline over a dark under-stroke) and bigger at every wave; it punches
+  /// 1.45 → 1.0 (`easeOutBack`, 180 ms) under a white flash, stays on
+  /// screen at its punched size, rises a little, and fades over the last
+  /// 160 ms of `Motion.chainText` unless the next wave's callout replaces
+  /// it first ([ChainTextCue.until]).
+  static void paintChain(
+    Canvas canvas,
+    ChainTextCue cue,
+    Offset anchor,
+    double t, {
+    required double screenWidth,
+  }) {
+    final total = _secs(Motion.chainText);
+    if (t < 0 || t >= _secs(cue.until - cue.start)) return;
+    final sw = Tokens.swatch(cue.color);
+    final key = '${cue.label}|${cue.color.name}';
+    final (backing, outline, fill, white) = _chainCache[key] ??= () {
+      TextPainter make(TextStyle style) => TextPainter(
+        text: TextSpan(text: cue.label, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final base = Typography.callout.copyWith(
+        fontSize: chainSize(cue.depth),
+        letterSpacing: 1.5,
+      );
+      return (
+        // A dark under-stroke: the callout sits on a bursting gem's
+        // white light, where the gold outline alone disappears.
+        make(
+          base.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 10
+              ..strokeJoin = StrokeJoin.round
+              ..color = Tokens.bgDeep.withValues(alpha: 0.88),
+          ),
+        ),
+        make(
+          base.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4
+              ..strokeJoin = StrokeJoin.round
+              ..color = Tokens.gold,
+            shadows: [
+              Shadow(
+                color: Tokens.bgDeep.withValues(alpha: 0.9),
+                blurRadius: 10,
+              ),
+              Shadow(
+                color: Tokens.lampWarm.withValues(alpha: 0.6),
+                blurRadius: 20,
+              ),
+            ],
+          ),
+        ),
+        make(base.copyWith(color: Color.lerp(sw.glow, sw.light, 0.35))),
+        make(base.copyWith(color: Tokens.textHigh)),
+      );
+    }();
+    const punch = 0.18;
+    final pop = t < punch
+        ? 1.45 - 0.45 * Curves.easeOutBack.transform(t / punch)
+        : 1.0;
+    final flash = t < 0.12 ? 1 - t / 0.12 : 0.0;
+    final rise = 14 * Curves.easeOutCubic.transform((t / total).clamp(0, 1));
+    final fade = !cue.cut && t > total - 0.16 ? (total - t) / 0.16 : 1.0;
+    // Clamped on screen at its current (punched) size (S24b).
+    final half = fill.width * pop / 2 + 10;
+    final cx = anchor.dx
+        .clamp(half, math.max(half, screenWidth - half))
+        .toDouble();
+    final c = Offset(cx, anchor.dy - rise);
+    canvas
+      ..saveLayer(
+        Rect.fromCenter(
+          center: c,
+          width: fill.width * 1.7 + 80,
+          height: fill.height * 1.7 + 80,
+        ),
+        Paint()..color = Color.fromRGBO(255, 255, 255, fade.clamp(0, 1)),
+      )
+      ..translate(c.dx, c.dy)
+      ..scale(pop);
+    final at = Offset(-fill.width / 2, -fill.height / 2);
+    backing.paint(canvas, at);
+    outline.paint(canvas, at);
+    fill.paint(canvas, at);
+    if (flash > 0) {
+      canvas.saveLayer(
+        null,
+        Paint()..color = Color.fromRGBO(255, 255, 255, 0.75 * flash),
+      );
+      white.paint(canvas, at);
+      canvas.restore();
+    }
     canvas.restore();
   }
 

@@ -466,10 +466,10 @@ All durations are in ms. Curves use Flutter `Curves` names.
 | Event | Spec |
 |---|---|
 | **Gem Fusion** | The 4 blocks slide 6% toward the 2×2 center (100 ms), flash white, become the Gem crystal (scale 0.8 → 1.08 → 1.0 over 280 ms with `elasticOut`), send a ring shockwave in `glow`, and play the `fuse` sfx and a medium haptic |
-| **Prism Clear** | Hitstop (freeze-frame) for 70 ms. Then a **spectral beam** sweeps the line over 260 ms: a white core that splits into 5 chroma bands, like dispersion through a prism. Cells shatter into rainbow shards. The sky tints toward the line color (§3.7). Floating text "PRISM ×4" in the line color with a gold outline, plus the `prism` sfx and a heavy haptic |
-| **Gem Burst** | Hitstop for 90 ms (plus 30 ms per extra chain depth, capped at 180 ms). A **screen-space ripple distortion** shader centered on the gem (radius expanding to 1.5 board widths over 450 ms, strength 0.025). 4 light beams fire along the gem's 2 rows and 2 columns (200 ms). Chromatic aberration of 3 px decays over 250 ms. Each chain wave is delayed 120 ms after the previous one and its sfx is pitched up 2 semitones. Heavy haptic |
-| **Prism Meter charge** | A spark flies from the charge source (the Prism line, the burst Gem, or the center of a 3-line clear) to the meter crystal along a bezier curve (420 ms), and the facet lights up with a ping |
-| **Prism Piece arrival** | The tray slot opens with a light burst, and the piece descends rotating while rainbow dust trails behind it (600 ms) |
+| **Prism Clear** | Hitstop (freeze-frame) for 50 ms (S24b pacing pass, D058; was 70 ms). Then a **spectral beam** sweeps the line over 260 ms: a white core that splits into 5 chroma bands, like dispersion through a prism. Cells shatter into rainbow shards. The sky tints toward the line color (§3.7). Floating text "PRISM ×4" in the line color with a gold outline, plus the `prism` sfx and a heavy haptic |
+| **Gem Burst** | Hitstop for 50 ms (plus 10 ms per extra chain depth, capped at 90 ms; S24b, D058: was 90 ms + 30 ms, capped at 180 ms). A **screen-space ripple distortion** shader centered on the gem (radius expanding to 1.5 board widths over 450 ms, strength 0.025). 4 light beams fire along the gem's 2 rows and 2 columns (200 ms). Chromatic aberration of 3 px decays over 250 ms. The first wave goes off 80 ms after the line clear reaches the gem, and each later wave 80 ms after the previous one (S24b: 120 ms after the line had finished clearing); each wave's sfx is pitched up 2 semitones. Heavy haptic |
+| **Prism Meter charge** | A spark flies from the charge source (the Prism line, the burst Gem, or the center of a 3-line clear) to the meter crystal along a bezier curve (280 ms; S24b: 420 ms), and the facet lights up with a ping |
+| **Prism Piece arrival** | The tray slot opens with a light burst, and the piece descends rotating while rainbow dust trails behind it (400 ms; S24b: 600 ms). A meter that was already full discharges as the piece is dropped |
 | **Pristine** | The whole board flashes gold, a slow-motion shockwave plays, and "PRISTINE" is lettered in gold glass over 1.2 s |
 
 ### 4.4 Streak / combo
@@ -645,7 +645,7 @@ Gameplay terms: **purity**, **placementId**, **Prism line / Prism Clear**, **Gem
 
 ### 8.4 Key engineering rules
 - `GameState` is immutable. `GameEngine.place(state, slot, row, col)` returns `(newState, ResolutionResult)`.
-- Rendering subscribes to the event list, and `EventPlayer` schedules the VFX timeline from §4. Input is locked only during hitstop and clear animations of 200 ms or more, and the player can pick up the next piece while effects finish.
+- Rendering subscribes to the event list, and `EventPlayer` schedules the VFX timeline from §4. Input (dropping) is locked only during a hitstop and, after a clear animation of 200 ms or more, until its last cell has flashed (S24b, D058: until it had faded); the player can pick up the next piece while effects finish, and a block that lands on a still-fading cell replaces it.
 - Saves happen after every turn (debounced 300 ms) and on app pause. A killed app resumes the exact board, tray, score, streak and meter.
 - **Determinism:** same seed plus the same moves gives an identical event log, which a test verifies.
 

@@ -51,7 +51,7 @@ void main() {
       expect(next.tray.pieces[2].isPrism, isTrue);
     });
 
-    test('one spark from the Prism line to the 3rd facet, 420 ms', () {
+    test('one spark from the Prism line to the 3rd facet, 280 ms', () {
       final m = t.meter!;
       expect(m.facetsBefore, 2);
       expect(m.filled, isTrue);
@@ -103,7 +103,7 @@ void main() {
         haptics: HapticsService()..enabled = false,
       )..play(t);
       final a = t.arrivals.single;
-      // Real time = timeline time + the 70 ms Prism freeze.
+      // Real time = timeline time + the 50 ms Prism freeze.
       void runTo(Duration tl) {
         const step = 1 / 240;
         final end = (tl + Motion.prismHitstop).inMicroseconds / 1e6;
@@ -171,7 +171,7 @@ void main() {
 
     test('Pristine starts when the last cell has left and lasts 1.2 s', () {
       final p = t.pristines.single;
-      expect(p.start, t.lockUntil);
+      expect(p.start, t.clearEnd);
       expect(p.end - p.start, Motion.pristine);
       expect(t.end, p.end);
     });

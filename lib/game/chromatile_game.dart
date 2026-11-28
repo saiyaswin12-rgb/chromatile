@@ -231,8 +231,10 @@ class ChromatileGame extends FlameGame {
       }
       _updateDanger();
       if (result.isGameOver) {
-        final settle = timeline.lockUntil > Motion.drop
-            ? timeline.lockUntil
+        // The sequence waits for the last cleared cell to fade (the drop
+        // lock ends earlier since S24b).
+        final settle = timeline.clearEnd > Motion.drop
+            ? timeline.clearEnd
             : Motion.drop;
         gameOver.start(next.board, delay: settle);
       }

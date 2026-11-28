@@ -391,9 +391,10 @@ const (TraySlot, int, int) gemBurstMove = (TraySlot.left, 6, 3);
 
 /// Scene `gem_burst` (§9.1 `gem_burst_t200`, §4.3): the `i3H` is dragged
 /// onto (6, 3) and dropped; the scene shows [t] of real time after the
-/// first burst's 90 ms freeze ends (later waves freeze again on the way:
-/// wave 2 at 120 ms for 120 ms, wave 3 for 150 ms), simulated in 1/120 s
-/// steps.
+/// first burst's 50 ms freeze ends (later waves freeze again on the way:
+/// wave 2 at 80 ms of game time for 60 ms, wave 3 80 ms later for 70 ms;
+/// S24b), simulated in 1/120 s steps. `gem_burst_t200` shows wave 2 with
+/// its "CHAIN ×2", `gem_burst_t320` wave 3 with "CHAIN ×3".
 void gemBurstScript(ChromatileGame game, Duration t) {
   ResolutionResult? result;
   final sub = game.results.listen((r) => result = r);
@@ -467,8 +468,9 @@ void _meterChargeMove(ChromatileGame game) =>
     _dragAndDrop(game, TraySlot.left, PieceShape.i3V, 2, 3);
 
 /// Scene `meter_charge` (S21): [t] of real time after the drop of
-/// [meterChargeState]'s move (the landing, the 70 ms Prism freeze, the
-/// spark's flight, the fill and ping, the discharge, the arrival).
+/// [meterChargeState]'s move (the landing, the 50 ms Prism freeze, the
+/// spark's flight, the fill and ping, the discharge, the arrival; S24b
+/// timings: `meter_charge_t600` is the spark reaching the 3rd facet).
 void meterChargeScript(ChromatileGame game, Duration t) {
   _meterChargeMove(game);
   _advance(game, t);
@@ -477,7 +479,8 @@ void meterChargeScript(ChromatileGame game, Duration t) {
 /// Scene `prism_piece_arrival` (§9.1 `prism_piece_arrival_t300`, §4.3):
 /// the same move as `meter_charge`, shown [t] into the Prism Piece's
 /// arrival in the tray (the slot's light burst, the turning descent, the
-/// rainbow dust; 600 ms).
+/// rainbow dust; 400 ms since S24b, so `prism_piece_arrival_t200` is its
+/// middle).
 void prismArrivalScript(ChromatileGame game, Duration t) {
   _meterChargeMove(game);
   final tl = game.lastTimeline;
@@ -488,7 +491,7 @@ void prismArrivalScript(ChromatileGame game, Duration t) {
 /// The `prism_recolor` preset (S21, §2.6): row 4 reads
 /// ember-tide-amber-·-verdant-tide-orchid-tide; tide is the majority, so
 /// the Prism Piece dropped into the gap at (4, 3) turns the row tide (the
-/// wave runs outward 40 ms per cell) and completes a Prism line.
+/// wave runs outward 30 ms per cell, S24b) and completes a Prism line.
 GameState prismRecolorState() => GameState.start(
   board: BoardState.fromAscii('''
     .A....O.

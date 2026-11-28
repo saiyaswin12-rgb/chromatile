@@ -9,6 +9,7 @@ import '../../core/model/chroma_color.dart';
 import '../../core/model/piece.dart';
 import '../../core/model/piece_shape.dart';
 import '../../core/model/tray.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import '../board/board_renderer.dart';
 import '../game_layout.dart';
@@ -141,6 +142,24 @@ abstract final class VfxWarmUp {
       canvas.restore();
       particles.paint(canvas);
       burstPlayer.paintOverParticles(canvas);
+    }
+    // S24b: the "CHAIN ×2" and "CHAIN ×3" callouts (layout, glyphs, the
+    // flash layer) at their first two sizes.
+    for (final depth in const [2, 3]) {
+      FloatText.paintChain(
+        canvas,
+        ChainTextCue(
+          depth: depth,
+          start: Duration.zero,
+          until: Motion.chainText,
+          row: 3,
+          col: 3,
+          color: ChromaColor.verdant,
+        ),
+        layout.board.center,
+        0.05,
+        screenWidth: layout.screen.width,
+      );
     }
 
     // The Prism loop (S21): the meter's sparks, fill, ping and discharge,

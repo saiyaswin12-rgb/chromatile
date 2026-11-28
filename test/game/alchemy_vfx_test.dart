@@ -88,20 +88,20 @@ void main() {
     });
 
     test('nests: a hitstop during a freeze adds on, up to the cap', () {
-      final h = Hitstop()..trigger(ms(70));
-      h.consume(50000); // 50 ms frozen, 20 to come
-      h.trigger(ms(90)); // nested: 20 + 90 to come (160 in all)
-      expect(h.remaining, ms(110));
+      final h = Hitstop()..trigger(ms(40));
+      h.consume(20000); // 20 ms frozen, 20 to come
+      h.trigger(ms(30)); // nested: 20 + 30 to come (70 in all)
+      expect(h.remaining, ms(50));
       expect(h.depth, 2);
-      h.trigger(ms(90)); // would be 250 in all: capped at 180
-      expect(h.remaining, ms(130));
+      h.trigger(ms(30)); // would be 100 in all: capped at 90 (S24b)
+      expect(h.remaining, ms(70));
       expect(h.depth, 3);
-      expect(Motion.hitstopCap, ms(180));
-      expect(h.consume(200000), 70000);
+      expect(Motion.hitstopCap, ms(90));
+      expect(h.consume(200000), 130000);
       expect(h.depth, 0);
       // A new freeze after the last one ended starts its own cap.
-      h.trigger(ms(150));
-      expect(h.remaining, ms(150));
+      h.trigger(ms(80));
+      expect(h.remaining, ms(80));
     });
 
     test('reset ends a freeze', () {
@@ -178,7 +178,7 @@ void main() {
       expect(result.prismLines, 1);
       final t = EventTimeline.build(result, prismFactor: 4);
       expect(t.hitstops.single.start, Motion.drop);
-      expect(t.hitstops.single.length, ms(70));
+      expect(t.hitstops.single.length, ms(50));
       final beam = t.beams.single;
       expect(beam.line.isPrism, isTrue);
       expect(beam.sweep, ms(260));
@@ -224,7 +224,7 @@ void main() {
   });
 
   group('EventPlayer with hitstop', () {
-    test('the timeline freezes 70 ms at landing; particles keep running', () {
+    test('the timeline freezes 50 ms at landing; particles keep running', () {
       final h = RecordingHaptics();
       final particles = ParticleSystem();
       final player = playerFor(h, particles);
@@ -245,10 +245,10 @@ void main() {
         at: Offset.zero,
         velocity: Offset.zero,
         size: 1,
-        life: 0.03,
+        life: 0.02,
         color: const Color(0xFFFFFFFF),
       );
-      expect(player.update(0.05), 0); // frozen
+      expect(player.update(0.03), 0); // frozen (30 of 50 ms)
       expect(particles.count, 0); // …but the particle lived and died
       expect(player.hitstop.remaining, ms(20));
 
@@ -285,7 +285,7 @@ void main() {
       game.advance(0.125); // landing (120 ms) + 5 ms of the freeze
       expect(game.player.hitstop.active, isTrue);
       final shown = game.ticker.value;
-      game.advance(0.06); // still frozen (65 of 70 ms)
+      game.advance(0.04); // still frozen (45 of 50 ms)
       expect(game.ticker.value, shown);
       game.advance(0.2);
       expect(game.ticker.value, greaterThan(shown));

@@ -379,7 +379,7 @@ This session exists so that a weak core loop is found now, while changing a rule
 1. Prism Meter UI: 3 crystal facets in an arc on the board's top edge, filling with spectral light.
 2. Spark flight: a bezier curve from the charge source (the Prism line, the burst Gem, or the center of a 3-line clear) to the facet (420 ms), then a ping.
 3. Prism Piece arrival: the tray slot opens with a light burst and the piece descends rotating with rainbow dust (600 ms).
-4. Prism Piece placement: a recolor wave visible across the row (blocks shift hue sequentially outward from the piece, 40 ms per cell) before any fusion or clear plays.
+4. Prism Piece placement: a recolor wave visible across the row (blocks shift hue sequentially outward from the piece, 40 ms per cell; 30 ms since the S24b pacing pass, D058) before any fusion or clear plays.
 5. Pristine: a gold flash over the whole board, a slow-motion shockwave, and "PRISTINE" lettered in gold glass (1.2 s).
 6. Scenes `meter_full`, `prism_piece_arrival_t300`, `prism_recolor_t120` and `pristine_t600`, plus motion strips. Review them.
 7. Commit.

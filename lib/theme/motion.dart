@@ -92,8 +92,9 @@ abstract final class Motion {
   static const Curve fusionPopCurve = Curves.elasticOut;
   static const List<double> fusionScaleKeys = [0.8, 1.08, 1];
 
-  /// Prism Clear: hitstop, then the spectral beam.
-  static const Duration prismHitstop = Duration(milliseconds: 70);
+  /// Prism Clear: hitstop, then the spectral beam. (S24b pacing pass, D058:
+  /// the hitstop was 70 ms.)
+  static const Duration prismHitstop = Duration(milliseconds: 50);
   static const Duration prismBeam = Duration(milliseconds: 260);
 
   /// The longest one continuous (nested) freeze may last: the Gem Burst
@@ -110,10 +111,11 @@ abstract final class Motion {
   static const Duration prismBeamFade = Duration(milliseconds: 160);
   static const Duration prismText = Duration(milliseconds: 900);
 
-  /// Gem Burst: hitstop 90 ms + 30 ms per extra chain depth, ≤ 180 ms.
-  static const Duration burstHitstop = Duration(milliseconds: 90);
-  static const Duration burstHitstopPerDepth = Duration(milliseconds: 30);
-  static const Duration burstHitstopMax = Duration(milliseconds: 180);
+  /// Gem Burst: hitstop 50 ms + 10 ms per extra chain depth, ≤ 90 ms
+  /// (S24b pacing pass, D058: was 90 ms + 30 ms, ≤ 180 ms).
+  static const Duration burstHitstop = Duration(milliseconds: 50);
+  static const Duration burstHitstopPerDepth = Duration(milliseconds: 10);
+  static const Duration burstHitstopMax = Duration(milliseconds: 90);
 
   /// The burst hitstop for chain depth [depth] (1 = first wave).
   static Duration burstHitstopFor(int depth) {
@@ -145,23 +147,34 @@ abstract final class Motion {
   static const double burstBeamReach = 0.55;
   static const double burstRippleWidthBoards = 0.09;
 
-  /// Each chain wave is delayed and its sfx pitched up.
-  static const Duration chainWaveDelay = Duration(milliseconds: 120);
+  /// A burst's cells leave this much apart per cell of distance from the
+  /// gem's 2×2 (a line clear uses [clearStagger]; not a spec value, S24b
+  /// D058: bursts used the line stagger, 18 ms).
+  static const Duration burstClearStagger = Duration(milliseconds: 12);
+
+  /// Each chain wave is delayed and its sfx pitched up. (S24b, D058: the
+  /// delay was 120 ms.)
+  static const Duration chainWaveDelay = Duration(milliseconds: 80);
+
+  /// The "CHAIN ×N" callout of a chain wave of depth 2 or more lasts this
+  /// long unless the next wave's callout replaces it (not a spec value;
+  /// S24b, D058).
+  static const Duration chainText = Duration(milliseconds: 650);
   static const int chainPitchSemitones = 2;
 
-  /// Prism Meter charge spark flight.
-  static const Duration meterSpark = Duration(milliseconds: 420);
+  /// Prism Meter charge spark flight. (S24b, D058: was 420 ms.)
+  static const Duration meterSpark = Duration(milliseconds: 280);
 
-  /// Prism Piece arrival.
-  static const Duration prismArrival = Duration(milliseconds: 600);
+  /// Prism Piece arrival. (S24b, D058: was 600 ms.)
+  static const Duration prismArrival = Duration(milliseconds: 400);
 
   /// Pristine lettering.
   static const Duration pristine = Duration(milliseconds: 1200);
 
   /// Prism Piece placement: the recolor wave runs outward from the piece
-  /// along its row, this much per cell (SESSIONS S21 step 4), before any
-  /// fusion or clear plays.
-  static const Duration recolorStagger = Duration(milliseconds: 40);
+  /// along its row, this much per cell (SESSIONS S21 step 4; S24b, D058:
+  /// was 40 ms), before any fusion or clear plays.
+  static const Duration recolorStagger = Duration(milliseconds: 30);
 
   /// Prism details §4.3 leaves open (not spec values, D052): one block's
   /// hue shift as the wave passes it ([recolorShift]); the Prism crystal
@@ -172,16 +185,19 @@ abstract final class Motion {
   /// apart; a full meter held before it discharges into the tray in the
   /// same move ([meterFullHold]) and draining ([meterDrain]); the slot's
   /// light burst within the arrival ([arrivalBurst]); the Pristine board
-  /// flash ([pristineFlash]).
-  static const Duration recolorShift = Duration(milliseconds: 160);
-  static const Duration prismMorph = Duration(milliseconds: 220);
-  static const Duration meterFacetFill = Duration(milliseconds: 220);
+  /// flash ([pristineFlash]). S24b (D058) shortened [recolorShift] 160 →
+  /// 120 ms, [prismMorph] 220 → 160 ms, [meterFacetFill] 220 → 140 ms,
+  /// [meterFullHold] 280 → 200 ms (it must outlast the fill: the full
+  /// meter still shows for 60 ms) and [arrivalBurst] 240 → 160 ms.
+  static const Duration recolorShift = Duration(milliseconds: 120);
+  static const Duration prismMorph = Duration(milliseconds: 160);
+  static const Duration meterFacetFill = Duration(milliseconds: 140);
   static const Duration meterPing = Duration(milliseconds: 360);
   static const Duration meterSparkLaunch = Duration(milliseconds: 120);
   static const Duration meterSparkGap = Duration(milliseconds: 70);
-  static const Duration meterFullHold = Duration(milliseconds: 280);
+  static const Duration meterFullHold = Duration(milliseconds: 200);
   static const Duration meterDrain = Duration(milliseconds: 200);
-  static const Duration arrivalBurst = Duration(milliseconds: 240);
+  static const Duration arrivalBurst = Duration(milliseconds: 160);
   static const Duration pristineFlash = Duration(milliseconds: 520);
 
   // ── §4.4 Streak / combo ─────────────────────────────────────────────────

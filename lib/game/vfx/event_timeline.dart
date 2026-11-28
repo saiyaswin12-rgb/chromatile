@@ -188,6 +188,35 @@ final class PrismTextCue {
   }
 }
 
+/// "CHAIN ×[depth]" (S24b, D058: at GATE-S24 the Gem Burst was "good, but
+/// needs to be more interesting") for chain wave [depth] ≥ 2: from the
+/// wave's start (its freeze) until [until] (the next wave's callout, or
+/// `Motion.chainText` later), above the wave's first gem (top-left [row],
+/// [col]) in its [color].
+@immutable
+final class ChainTextCue {
+  const ChainTextCue({
+    required this.depth,
+    required this.start,
+    required this.until,
+    required this.row,
+    required this.col,
+    required this.color,
+  });
+  final int depth;
+  final Duration start;
+  final Duration until;
+  final int row;
+  final int col;
+  final ChromaColor color;
+
+  /// The lettering: "CHAIN ×2".
+  String get label => 'CHAIN ×$depth';
+
+  /// The callout is replaced by the next wave's before its own end.
+  bool get cut => until < start + Motion.chainText;
+}
+
 /// A line beam (§4.2) sweeping outward from the drop center along [line];
 /// for a Prism line, the spectral beam of §4.3 (`Motion.prismBeam`).
 @immutable
@@ -461,6 +490,7 @@ final class EventTimeline {
     this.bursts = const [],
     this.skyTints = const [],
     this.prismTexts = const [],
+    this.chainTexts = const [],
     this.recolor,
     this.meter,
     this.arrivals = const [],
@@ -468,6 +498,7 @@ final class EventTimeline {
     this.streak,
     this.resolveStart = Motion.drop,
     this.lockUntil = Duration.zero,
+    this.clearEnd = Duration.zero,
     this.end = Duration.zero,
   });
 
@@ -569,21 +600,39 @@ final class EventTimeline {
       }
     }
     // §4.3 Gem Burst: wave k starts k × chainWaveDelay after the line
-    // clear's last cell starts (D046) and is frozen by its hitstop first;
-    // its cells leave staggered outward from the gem's 2×2, behind the
-    // beams (D051).
-    final lineEnd = clears.isEmpty
-        ? resolve
-        : clears.map((c) => c.start).reduce((a, b) => a > b ? a : b);
-    final haptics = <HapticCue>[HapticCue(land, HapticKind.light)];
-    final hitstops = <HitstopCue>[];
+    // clear's sweep has reached every first-wave gem (S24b, D058; D046 and
+    // D051 waited for the sweep's last cell) and is frozen by its hitstop
+    // first; its cells leave staggered outward from the gem's 2×2 at
+    // `Motion.burstClearStagger`, behind the beams (D051).
+    // A gem fused by this move pops in here, and never bursts before.
     final fusedAt = {
       for (final f in result.eventsOf<Fused>())
         f.gemId: resolve + Motion.fusionSlide,
     };
+    final lineStart = {
+      for (final c in clears) (c.cell.row, c.cell.col): c.start,
+    };
+    var trigger = resolve;
+    for (final b in result.eventsOf<GemBurst>().where((b) => b.depth == 1)) {
+      Duration? hit;
+      for (final rc in [
+        (b.row, b.col),
+        (b.row, b.col + 1),
+        (b.row + 1, b.col),
+        (b.row + 1, b.col + 1),
+      ]) {
+        final s = lineStart[rc];
+        if (s != null && (hit == null || s < hit)) hit = s;
+      }
+      final formed = fusedAt[b.gemId];
+      if (formed != null && (hit == null || formed > hit)) hit = formed;
+      if (hit != null && hit > trigger) trigger = hit;
+    }
+    final haptics = <HapticCue>[HapticCue(land, HapticKind.light)];
+    final hitstops = <HitstopCue>[];
     final bursts = <BurstCue>[];
     for (final b in result.eventsOf<GemBurst>()) {
-      final waveStart = lineEnd + Motion.chainWaveDelay * b.depth;
+      final waveStart = trigger + Motion.chainWaveDelay * b.depth;
       final cue = BurstCue(
         gemId: b.gemId,
         row: b.row,
@@ -609,13 +658,34 @@ final class EventTimeline {
         clears.add(
           ClearCue(
             c,
-            after(waveStart, Motion.clearStagger, d),
+            after(waveStart, Motion.burstClearStagger, d),
             c.before.color ?? b.color,
             wave: b.depth,
           ),
         );
       }
     }
+    // S24b (D058): a "CHAIN ×N" callout from the 2nd wave on, above the
+    // wave's first gem (engine order); each wave's callout replaces the
+    // previous one.
+    final waveFirst = <int, BurstCue>{};
+    for (final b in bursts) {
+      waveFirst.putIfAbsent(b.depth, () => b);
+    }
+    final chainDepths = waveFirst.keys.where((d) => d >= 2).toList()..sort();
+    final chainTexts = <ChainTextCue>[
+      for (final (i, d) in chainDepths.indexed)
+        ChainTextCue(
+          depth: d,
+          start: waveFirst[d]!.start,
+          until: i + 1 < chainDepths.length
+              ? waveFirst[chainDepths[i + 1]]!.start
+              : waveFirst[d]!.start + Motion.chainText,
+          row: waveFirst[d]!.row,
+          col: waveFirst[d]!.col,
+          color: waveFirst[d]!.color,
+        ),
+    ];
     // A bursting gem's cells are its crystal until it bursts.
     final burstOf = {for (final b in bursts) b.gemId: b};
     for (final (i, c) in clears.indexed) {
@@ -766,9 +836,11 @@ final class EventTimeline {
       final pendingAfter = (pendingBefore || filled) && dischargeSlot == null;
       Duration? discharge;
       if (dischargeSlot != null) {
+        // A meter that was already full discharges as the piece is
+        // dropped (S24b, D058: it waited for the landing).
         discharge = filled && sparks.isNotEmpty
             ? sparks.last.arrive + Motion.meterFullHold
-            : land;
+            : Duration.zero;
         arrivals.add(ArrivalCue(dischargeSlot, discharge + Motion.meterSpark));
       }
       meter = MeterCue(
@@ -811,16 +883,24 @@ final class EventTimeline {
         ),
     ];
 
-    // §8.4: input (dropping) is locked only during hitstop and clear
-    // animations of 200 ms or more (pickup stays free).
+    // §8.4 (S24b, D058): drops wait during a hitstop and, after a clear of
+    // 200 ms or more, until its last cell has flashed (before S24b: until
+    // it had faded). The next piece may land while the shards fly; a
+    // fading cell under a new block is no longer drawn
+    // (`EventPlayer.paintBoardEffects`). Pickup always stays free.
     final clearEnd = clears.isEmpty
         ? Duration.zero
         : clears
               .map((c) => c.start + Motion.clearFlash + Motion.clearFade)
               .reduce((a, b) => a > b ? a : b);
+    final flashEnd = clears.isEmpty
+        ? Duration.zero
+        : clears
+              .map((c) => c.start + Motion.clearFlash)
+              .reduce((a, b) => a > b ? a : b);
     final clearLength = clearEnd - resolve;
     final lockUntil = clearLength >= const Duration(milliseconds: 200)
-        ? clearEnd
+        ? flashEnd
         : Duration.zero;
 
     // §4.3 Pristine: once the last cell has left the empty board.
@@ -871,6 +951,9 @@ final class EventTimeline {
     for (final s in skyTints) {
       extend(s.start + Motion.skyPrismTint);
     }
+    for (final c in chainTexts) {
+      extend(c.until);
+    }
     for (final t in prismTexts) {
       extend(t.start + Motion.prismText);
     }
@@ -898,6 +981,7 @@ final class EventTimeline {
       bursts: bursts,
       skyTints: skyTints,
       prismTexts: prismTexts,
+      chainTexts: chainTexts,
       recolor: recolor,
       meter: meter,
       arrivals: arrivals,
@@ -905,6 +989,7 @@ final class EventTimeline {
       streak: streak,
       resolveStart: resolve,
       lockUntil: lockUntil,
+      clearEnd: clearEnd,
       end: end,
     );
   }
@@ -989,6 +1074,9 @@ final class EventTimeline {
   final List<SkyTintCue> skyTints;
   final List<PrismTextCue> prismTexts;
 
+  /// "CHAIN ×N" callouts, one per chain wave of depth 2 or more (S24b).
+  final List<ChainTextCue> chainTexts;
+
   /// A Prism Piece's recolor wave (S21), which [resolveStart] waits for.
   final RecolorCue? recolor;
 
@@ -1006,9 +1094,14 @@ final class EventTimeline {
   /// the landing, or the end of a Prism Piece's recolor wave.
   final Duration resolveStart;
 
-  /// Drops are held until this time (zero: never locked). A running
-  /// hitstop locks them too (`EventPlayer.isLocked`).
+  /// Drops are held until this time (zero: never locked): the last cleared
+  /// cell has flashed (§8.4, S24b). A running hitstop locks them too
+  /// (`EventPlayer.isLocked`).
   final Duration lockUntil;
+
+  /// When the last cleared cell has faded (zero: nothing cleared); the
+  /// game-over sequence waits for it.
+  final Duration clearEnd;
 
   /// When everything (including the last shard) is over.
   final Duration end;
