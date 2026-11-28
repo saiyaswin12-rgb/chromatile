@@ -1,10 +1,10 @@
 # Progress
-**Current session:** S24 — Phase 4 review, tuning, performance, automated play-test   **Phase:** P4   **Status:** done (steps 3 and 5 ⚠️), waiting at GATE-S24
-**Next action:** Wait for GATE-S24 (USER_ACTIONS). When it is ticked or waived: process FEEDBACK, then **first retry S24 steps 3 and 5 on mains power** (check `Get-CimInstance Win32_Battery` → BatteryStatus 2 = AC): web `storm_bench` (4 rows in `docs/reports/P4_playtest.md` §2), emulator `build/s24/storm-profile.apk` (not on disk: rebuild it), then the P4 play-test with `build/s24/playtest4-profile.apk` (rebuild both if `lib/` changed); update P4_playtest.md, then S25.
+**Current session:** S24b — GATE-S24 feedback: pacing pass & chain callout   **Phase:** P4   **Status:** in progress (GATE-S24 passed, D057)
+**Next action:** S24b step 1 (pacing test). S24 steps 3 and 5 are retried in S24b step 5, on mains power (`Get-CimInstance Win32_Battery` → BatteryStatus 2 = AC), rebuilt from the S24b code: web `storm_bench` (4 rows in `docs/reports/P4_playtest.md` §2), emulator storm APK, then the P4 play-test APK.
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
-**Partial steps (⚠️, retry at the next start):** S24 step 3 (frame profile) and step 5 (device play-test): host on battery, CPU throttled (D056)
+**Partial steps (⚠️, retry at the next start):** S24 step 3 (frame profile) and step 5 (device play-test): host on battery, CPU throttled (D056) → retried in S24b step 5 (D057)
 **Blocked tests (skipped after the cap):** none
-**Open human gate:** GATE-S24 (added 2026-11-28): play the Color Alchemy build, 5 questions
+**Open human gate:** none (GATE-S24 passed 2026-11-28, D057)
 
 ## Session checklist   (✅ done · ⏸ done except deferred user steps · ⚠️ partial · [ ] not started)
 - ✅ S01 — Tool check & install, project creation, memory files (P0.1 P0.2 P0.4)
@@ -32,6 +32,7 @@
 - ✅ S22 — Streak system visuals (P4.3)
 - ✅ S23 — Balancing re-run & tuning proposal (P4.5)
 - ⚠️ S24 — Phase 4 review, tuning, performance, automated play-test (P4.6 P4.7) 🚦 GATE-S24
+- [ ] S24b — GATE-S24 feedback: pacing pass & chain callout (P4.8, + S24 steps 3 and 5 retry)
 - [ ] S25 — Synth engine & SFX set (P5.1 (SFX))
 - [ ] S26 — Ambient music & loudness (P5.1 (music) P5.4)
 - [ ] S27 — AudioService & wiring (P5.2 P5.3) 🚦 GATE-S27
@@ -39,7 +40,7 @@
 - [ ] S29 — Home screen (P6.2)
 - [ ] S30 — Pause, full Results, Settings, Credits (P6.3)
 - [ ] S31 — SaveService & exact resume (P6.4)
-- [ ] S32 — Tutorial & Phase 6 review (P6.5 P6.6)
+- [ ] S32 — Tutorial, first-time help & Phase 6 review (P6.5 P6.6) 🚦 GATE-S32
 - [ ] S33 — Level schema, loader, goals, Journey HUD (P7.1 P7.2)
 - [ ] S34 — Level generator & validator tools (P7.3)
 - [ ] S35 — Levels 1–20 (P7.4 (part 1))
@@ -121,6 +122,7 @@ S24: step 1 ✅ · step 2 ✅ · step 3 ⚠️ · step 4 ✅ · step 5 ⚠️ ·
 - [x] P4.5 Re-run `tool/simulate.dart` (built in P1.10) with the rules as they now stand, including any …
 - [x] P4.6 Scenes `prism_clear_t150`, `gem_burst_t200`, `combo_streak5`, plus motion strips for each. Run …
 - [ ] P4.7 Profile a 3-depth chain and confirm the §4.9 budget.
+- [ ] P4.8 Pacing pass from the GATE-S24 feedback (S24b, D057): cut the waits before the next drop to about half, plus a "CHAIN ×N" …
 ### Phase 5 — Audio
 - [ ] P5.1 `tool/audio/synth.mjs` generates every SFX from the §5 list, plus the 2 ambient loops.
 - [ ] P5.2 `AudioService`: pooled SFX, pentatonic streak note mapping, music low-pass in the danger state, …

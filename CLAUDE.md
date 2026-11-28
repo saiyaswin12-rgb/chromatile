@@ -4,7 +4,7 @@
 
 - `BUILD_PLAN.md` = the spec (WHAT). `SESSIONS.md` = the execution plan (HOW/WHEN). Both are locked under BUILD_PLAN §0.
 - Memory files: `PROGRESS.md`, `DECISIONS.md`, `USER_ACTIONS.md`, `FEEDBACK.md`, `ASSETS_LICENSES.md`. The files are the memory — re-read them after any context compaction.
-- Autonomous mode (§0.5): never ask the user; use §0.6 defaults and the §0.5 decision policy, log choices in DECISIONS.md as `auto`. Stop only at human gates (after S13, S18, S24, S27) or §0.5 hard stops.
+- Autonomous mode (§0.5): never ask the user; use §0.6 defaults and the §0.5 decision policy, log choices in DECISIONS.md as `auto`. Stop only at human gates (after S13, S18, S24, S27, S32) or §0.5 hard stops.
 
 ## Environment (Windows 11, PowerShell; BUILD_PLAN §0.7)
 If a tool is not found, reload PATH/env in the shell first:

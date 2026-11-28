@@ -1,8 +1,8 @@
-# Chromatile — Session Plan (S01–S54, plus S06b)
+# Chromatile — Session Plan (S01–S54, plus S06b and S24b)
 
 > This file is the **execution plan**. `BUILD_PLAN.md` is the **spec**, and both are locked under the BUILD_PLAN §0 rules.
 > **Session blocks run strictly in order, and each is completed (end ritual and commit) before the next begins.** Never merge, skip or reorder steps.
-> **Autonomous mode (BUILD_PLAN §0.5):** never stop to ask the user anything. The only planned pauses are the four **human gates** after S13, S18, S24 and S27 (BUILD_PLAN §0.5). Use the BUILD_PLAN §0.6 defaults and the §0.5 decision policy. User-only work goes to USER_ACTIONS.md as ⏸ deferred, which never blocks progress. In "run Phase N" or "run all remaining phases" mode, finish each block and go straight into the next block's start ritual.
+> **Autonomous mode (BUILD_PLAN §0.5):** never stop to ask the user anything. The only planned pauses are the five **human gates** after S13, S18, S24, S27 and S32 (BUILD_PLAN §0.5). Use the BUILD_PLAN §0.6 defaults and the §0.5 decision policy. User-only work goes to USER_ACTIONS.md as ⏸ deferred, which never blocks progress. In "run Phase N" or "run all remaining phases" mode, finish each block and go straight into the next block's start ritual.
 
 ---
 
@@ -19,7 +19,7 @@
 6. **Context limits:** if context runs low mid-session, commit at a clean checkpoint, write "Resume S<NN> at step X" in PROGRESS.md, and carry on after compaction by re-running the start ritual. Do not stop.
 7. **⚙️ AUTO-DEFAULT** marks a session containing a decision that is normally the user's. Use the BUILD_PLAN §0.6 default, log it in DECISIONS.md as `auto`, and continue.
 8. **🚦 HUMAN GATE** marks a session that ends at a gate (BUILD_PLAN §0.5). Finish every step and commit as usual. Then add the `GATE-S<NN>` item to USER_ACTIONS.md with exact steps and 3–5 specific questions, record it under "Open human gate" in PROGRESS.md, and **stop**, even in phase or all-phases mode. No later session starts until the user ticks the item or waives the gate in FEEDBACK.md. If a start ritual finds an open gate, it processes new feedback, does nothing else, and reports that the gate is waiting.
-9. **Session order** is the order of the blocks in this file. `S06b` runs after S06 and before S07.
+9. **Session order** is the order of the blocks in this file. `S06b` runs after S06 and before S07; `S24b` (inserted at GATE-S24, D057) runs after S24 and before S25.
 
 **Session block legend:**
 - **Tasks:** BUILD_PLAN §10 task IDs covered.
@@ -428,12 +428,25 @@ This session exists so that a weak core loop is found now, while changing a rule
 
 **Exit criteria:** tuning is applied and logged, the automated play-test passes, performance is within budget, and GATE-S24 is open.
 
+### S24b — GATE-S24 feedback: pacing pass & chain callout
+**Tasks:** P4.8, plus the retry of S24 steps 3 and 5 · **Read:** §4.1–§4.5, §8.4, §9, FEEDBACK #3 · **Needs:** S24 · *Inserted at GATE-S24 (D057): the user found the rules hard to grasp (→ S32) and the freeze-frames and effects slow; Gem Bursts "good, but needs to be more interesting".*
+
+**Steps:**
+1. **Pacing test** (`test/game/pacing_test.dart`): play 200 seeded heuristic-bot runs and the preset scenes through `EventTimeline.build` and report, per move kind (no clear, line clear, Prism line, Gem Burst, chain depth 2, depth 3+, Prism Piece placed), the real-time wait before the next drop is accepted (`lockUntil` plus every freeze before it), and how long the Prism Piece takes to become usable after the move that earns it. S24 baseline (medians): line clear 0.47 s, Prism line 0.54 s, Gem Burst 0.75 s, depth 2 0.99 s, depth 3+ 1.26 s (max 1.88 s), Prism Piece usable 1.14 s (p90 2.26 s); 71% of moves have no wait.
+2. **Cut the waits to about half.** Targets for the medians: line clear ≤ 0.30 s, Gem Burst ≤ 0.45 s, depth 3+ ≤ 0.70 s, Prism Piece usable ≤ 0.70 s. Levers in this order: (a) the drop lock ends once the last cleared cell has flashed instead of when it has faded (§8.4); (b) shorter Prism Clear and Gem Burst freezes and chain wave spacing; (c) a faster Prism Piece flow (meter hold, discharge flight, arrival, recolor wave). Every effect must stay readable: the strips still show each chain wave and the dispersion. Update `Motion`, BUILD_PLAN §4.3/§8.4, the conformance test and the timeline tests together. The pacing test asserts the targets, so the pacing can't drift back.
+3. **"CHAIN ×N" callout** for chain waves of depth 2 and more: lettering in the "PRISM ×4" style that grows with depth and punches at each wave, plus whatever else the §9 review shows a chain needs to read as an achievement (for example a small per-wave shake that grows with depth). Add it to `VfxWarmUp`.
+4. Recapture the affected scenes and strips (`line_clear_t120`, `prism_clear_t150`, `gem_burst_t200`, `meter_charge`, `prism_recolor`, `storm`), re-time scene `t` values where a timing moved, run a §9.3 table, and fix anything below 4.
+5. **Retry S24 steps 3 and 5 on mains power** (`Get-CimInstance Win32_Battery` → BatteryStatus 2), rebuilt from this session's code: the web and emulator `storm_bench`, then the seeded P4 play-test. If the host is still on battery, mark them ⚠️ again with the evidence (D056); they are retried at the next session start.
+6. Update `docs/reports/P4.md` (S24b section) and `P4_playtest.md`, and rebuild the local web build. Commit.
+
+**Exit criteria:** the pacing medians meet the targets (or the closest readable values are logged), the chain callout passes §9, and the S24 step 3 and 5 retries are done or re-logged.
+
 ---
 
 ## Phase 5 — Audio
 
 ### S25 — Synth engine & SFX set
-**Tasks:** P5.1 (SFX) · **Read:** §5 · **Needs:** S24
+**Tasks:** P5.1 (SFX) · **Read:** §5 · **Needs:** S24b
 
 **Steps:**
 1. `tool/audio/synth.mjs`: oscillators (sine, triangle, FM pair), ADSR envelopes, a noise source, a simple filter, a convolution or algorithmic reverb, and a WAV writer (44.1 kHz, 16-bit). The audio formats follow §0.6: SFX as WAV, music as OGG via ffmpeg (install it if it's missing; fall back to WAV and log it).
@@ -470,7 +483,7 @@ This session exists so that a weak core loop is found now, while changing a rule
 6. **Objective audio checks (§0.6):** every event is mapped; loudness targets are met; loops are seamless; no clipping (peak below −1 dBFS); no two simultaneous SFX in a depth-3 chain exceed −3 dBFS when summed (simulate the mix offline in Node). Fix any failure.
 7. Add a debug **Sound Board** screen (reachable from Settings in debug builds only): one glass button per SFX, the pentatonic run as a sequence, a scripted depth-3 chain, and both music loops with the danger low-pass toggle.
 8. Build an APK and write the Phase 5 report. Commit.
-9. **GATE-S27 (BUILD_PLAN §0.5):** nobody has heard these sounds yet, and loudness numbers say nothing about whether they sound good. Add the gate item to USER_ACTIONS.md. Its questions: (a) On the phone speaker and on headphones, does any sound seem cheap, harsh or toy-like? Name it. (b) Is the `place` tap pleasant after 50 repeats? (c) Does the rising combo melody feel rewarding? (d) Would you leave the music on? (e) Any sound that should be replaced with a recorded (CC0) sample? Then stop. Sounds the user names are re-made in the next start ritual, from a new recipe or a CC0 source logged in ASSETS_LICENSES.md.
+9. **GATE-S27 (BUILD_PLAN §0.5):** nobody has heard these sounds yet, and loudness numbers say nothing about whether they sound good. Add the gate item to USER_ACTIONS.md. Its questions: (a) On the phone speaker and on headphones, does any sound seem cheap, harsh or toy-like? Name it. (b) Is the `place` tap pleasant after 50 repeats? (c) Does the rising combo melody feel rewarding? (d) Would you leave the music on? (e) Any sound that should be replaced with a recorded (CC0) sample? (f) (GATE-S24 follow-up, D057) Play a few runs: does the game still feel slow after the S24b pacing pass, and do chains feel more exciting with the sound and the CHAIN callout? Then stop. Sounds the user names are re-made in the next start ritual, from a new recipe or a CC0 source logged in ASSETS_LICENSES.md.
 
 **Exit criteria:** every event has a sound, all the objective audio checks pass, and GATE-S27 is open.
 
@@ -534,19 +547,23 @@ This session exists so that a weak core loop is found now, while changing a rule
 
 **Exit criteria:** an app killed at any moment resumes exactly.
 
-### S32 — Tutorial & Phase 6 review
-**Tasks:** P6.5, P6.6 · **Read:** §6.4 (tutorial), Phase 6 in §10 · **Needs:** S31
+### S32 — Tutorial, first-time help & Phase 6 review 🚦 HUMAN GATE (GATE-S32)
+**Tasks:** P6.5, P6.6 · **Read:** §6.4 (tutorial, settings), Phase 6 in §10, FEEDBACK #3–#4 · **Needs:** S31 · *Expanded at GATE-S24 (D057): the user didn't understand the game without help and asked for a demo and for clues when a player is stuck.*
 
 **Steps:**
 1. A tutorial framework: scripted preset boards and trays, a glowing ghost-finger hint animation, a step controller, and input restricted to the target action.
-2. Step 1: drag a piece to clear a line. Step 2: complete a single-color line for a Prism Clear. Step 3: place a piece beside same-color blocks from another piece to form a Gem (a single piece never fuses, §2.4 step 4), then clear a line through it to burst it. Each step has a short caption in a glass panel.
+2. Step 1: drag a piece to clear a line. Step 2: a line clears at 7/8 and shows its tag and odd cell ("7 of 8 cells were one color"), then complete a single-color line for a Prism Clear. Step 3: place a piece beside same-color blocks from another piece to form a Gem (a single piece never fuses, §2.4 step 4), then clear a line through it to burst it. Each step has a short caption in a glass panel: one sentence, plain words.
 3. The tutorial is shown on first launch, can be skipped, and can be replayed from Settings. Record completion in `SaveData`.
-4. Scene `tutorial_step2` plus a motion strip of the ghost finger.
-5. A full Phase 6 recapture: `home`, `settings`, `results_full`, `pause` and `tutorial_step2`, with a §9.3 table.
-6. Fresh-install flow test: clear data, launch, tutorial, first game, results, home.
-7. Write the Phase 6 report. Commit.
+4. **First-time tips:** a one-line glass caption the first time each of these happens in a real run: a 7/8 tag, a Gem formed, a Gem Burst, a chain, the first lit Prism Meter facet, the Prism Piece's arrival, a streak of 2, the danger state. Each shows once (recorded in `SaveData`), never blocks input, and fades on the next touch or after 4 s.
+5. **Idle hint:** after 8 s without a touch, while no effect is playing, the ghost finger shows one good move (the heuristic `BotPlayer`'s choice, computed off the UI thread or cached per tray) and repeats until the player touches the screen. On for the player's first 3 runs, then off unless turned on in Settings → Hints (a one-time tip says so when it switches off). Never in the Daily official attempt.
+6. **How to play** page (from Pause and Settings): one card per rule (lines, 7/8 and Prism lines, Gems and chains, the Prism Meter and Prism Piece, streaks), each with a small looping live board.
+7. Scenes `tutorial_step2`, `first_tip`, `idle_hint` and `how_to_play`, plus a motion strip of the ghost finger.
+8. A full Phase 6 recapture: `home`, `settings`, `results_full`, `pause`, `how_to_play` and `tutorial_step2`, with a §9.3 table.
+9. Fresh-install flow test: clear data, launch, tutorial, first game (each tip appears once), results, home.
+10. Write the Phase 6 report, and build an APK and a local web build. Commit.
+11. **GATE-S32 (BUILD_PLAN §0.5):** add the gate item to USER_ACTIONS.md with install steps. The user hands the game to someone who has never seen it and doesn't help. Questions: (a) Did they finish the tutorial without help? (b) Afterwards, could they say what makes a Gem and what "7/8" means? (c) Did the idle hint come at the right moment, too early or too late? (d) Did the tips help, or get in the way? (e) Where did they get stuck or confused? Then stop.
 
-**Exit criteria:** Phase 6's Definition of Done is met.
+**Exit criteria:** Phase 6's Definition of Done is met and GATE-S32 is open.
 
 ---
 
@@ -894,6 +911,7 @@ Each feature (Season Pass, weekly events, cloud save and leaderboards, iOS, loca
 | P4.3 | S22 | P10.3 P10.4 | S50 |
 | P4.5 | S23 (tool from S06b) | P11.1 | S51 |
 | P4.6 P4.7 | S24 | P11.2 P11.3 | S52 |
+| P4.8 | S24b | | |
 | | | P11.4 | S53 |
 | | | P11.5 P11.6 | S54 |
 | P1.10 | S06b | | |

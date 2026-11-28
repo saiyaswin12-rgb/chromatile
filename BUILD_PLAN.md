@@ -1,14 +1,14 @@
 # Chromatile — Master Build Spec & Phased Plan
 
-> **This file is the single source of truth for WHAT to build.** `SESSIONS.md` defines HOW and WHEN: 55 session blocks (S01–S54 plus S06b). Every Claude Code session must follow both exactly.
+> **This file is the single source of truth for WHAT to build.** `SESSIONS.md` defines HOW and WHEN: 56 session blocks (S01–S54 plus S06b and S24b). Every Claude Code session must follow both exactly.
 >
 > **How to use:** open Claude Code in this folder and say one of these:
 > - `Read BUILD_PLAN.md §0 and SESSIONS.md, then run Phase 0.` Runs every session of one phase back to back without stopping, then stops at the phase end with a report.
-> - `Read BUILD_PLAN.md §0 and SESSIONS.md, then run all remaining phases.` Runs from the current session to S54, pausing only at the four human gates (§0.5).
+> - `Read BUILD_PLAN.md §0 and SESSIONS.md, then run all remaining phases.` Runs from the current session to S54, pausing only at the five human gates (§0.5).
 > - `Follow the Session Protocol and run the next session.` Runs one session.
 > - Or run `run-sessions.ps1`, which starts one fresh Claude Code context per session and stops at each human gate.
 >
-> The build is **autonomous** (§0.5): Claude never stops to ask questions. The only planned pauses are the four **human gates** (after S13, S18, S24 and S27), where you look at, play or listen to the game before more work is built on top of it. Open questions get the defaults in §0.6, and anything only you can do goes into `USER_ACTIONS.md` without blocking progress. You can steer at any time by writing in `FEEDBACK.md`.
+> The build is **autonomous** (§0.5): Claude never stops to ask questions. The only planned pauses are the five **human gates** (after S13, S18, S24, S27 and S32), where you look at, play or listen to the game before more work is built on top of it. Open questions get the defaults in §0.6, and anything only you can do goes into `USER_ACTIONS.md` without blocking progress. You can steer at any time by writing in `FEEDBACK.md`.
 >
 > *"Chromatile" is a working title. S52 checks that the name is free on the stores before launch.*
 
@@ -37,7 +37,7 @@
 | File | Purpose | Who edits |
 |---|---|---|
 | `BUILD_PLAN.md` | The spec (this file) | Changed only through §0.6 defaults, §0.5 auto-tuning rules or user instructions in FEEDBACK.md. Every change is logged in DECISIONS.md |
-| `SESSIONS.md` | Execution plan: S01–S54 plus S06b, one block per session with steps and exit criteria | Same rule as BUILD_PLAN.md |
+| `SESSIONS.md` | Execution plan: S01–S54 plus S06b and S24b, one block per session with steps and exit criteria | Same rule as BUILD_PLAN.md |
 | `PROGRESS.md` | Current session, session and task checklists, next action, handoff, session log | Claude, at the end of every session |
 | `DECISIONS.md` | Numbered log of every spec, tuning or default decision, each tagged `auto` (Claude, per §0.5/§0.6) or `user` | Claude |
 | `USER_ACTIONS.md` | Things only the user can do (accounts, uploads, real devices, backups), each with exact steps, why it's needed, which session added it, and status. **Never blocks progress** | Claude adds items; the user ticks them |
@@ -68,7 +68,7 @@
 6. **Never use placeholder visuals.** From Phase 2 onward, everything on screen uses the real art system. No default Material look ever reaches the screen (see §3.9 "Never" list).
 7. **Visual work isn't done until it passes the §9 protocol**: screenshots captured, viewed by you and scored.
 8. **No secrets in git.** Keystores, `key.properties` and real ad or IAP IDs go in git-ignored files, with documented templates committed in their place.
-9. **Don't ask; decide.** Never pause to ask the user a question during execution. The four human gates (§0.5) are the only planned pauses, and they are reviews of finished work, not questions. Use §0.6 for listed decisions and the §0.5 decision policy for anything else, and log every such choice in DECISIONS.md as `auto`.
+9. **Don't ask; decide.** Never pause to ask the user a question during execution. The five human gates (§0.5) are the only planned pauses, and they are reviews of finished work, not questions. Use §0.6 for listed decisions and the §0.5 decision policy for anything else, and log every such choice in DECISIONS.md as `auto`.
 10. **Environment:** Windows 11 and PowerShell. Give commands for PowerShell, or use Git Bash where the plan says so. See §0.7 for the machine profile and the installed toolchain.
 
 ### 0.5 Autonomous execution mode
@@ -97,7 +97,7 @@ Log each such choice as `auto` in DECISIONS.md with a one-line reason. If two op
 
 **Context limits:** long runs are expected. The files are the memory: because of the end ritual, each session's state is committed before the next session starts. After context compaction, always re-run the start ritual before doing anything else.
 
-**Human gates (the only planned pauses).** A bot can prove the game doesn't crash. It can't tell whether the game looks distinctive, feels good in the hand or sounds good, and Claude scoring its own work is not evidence either. Four sessions therefore end at a gate:
+**Human gates (the only planned pauses).** A bot can prove the game doesn't crash. It can't tell whether the game looks distinctive, feels good in the hand or sounds good, and Claude scoring its own work is not evidence either. Five sessions therefore end at a gate:
 
 | Gate | After | What the user does (10–20 minutes) |
 |---|---|---|
@@ -105,6 +105,7 @@ Log each such choice as `auto` in DECISIONS.md with a one-line reason. If two op
 | `GATE-S18` | S18 (playable Classic) | Plays the debug APK (or the web build) for 10 minutes. Does dragging, dropping and clearing feel good? Is "one more run" there? |
 | `GATE-S24` | S24 (color mechanics) | Plays again. Is color worth chasing? Are Gems and Prism lines understandable without help? Too easy, too hard, too slow? |
 | `GATE-S27` | S27 (audio) | Listens on headphones and on the phone speaker, using the debug Sound Board. Anything cheap, harsh or tiring? |
+| `GATE-S32` | S32 (tutorial & first-time help) | Hands the game to someone who has never seen it and watches without helping. After the tutorial, do they understand Gems and "7/8"? Do the idle hint and the tips help or annoy? (Added at GATE-S24, D057) |
 
 Gate rules:
 - The gate session finishes all of its own work and commits. It then adds the `GATE-S<NN>` item to USER_ACTIONS.md (priority `gate`) with exact steps and 3–5 specific questions to answer, writes it under "Open human gate" in PROGRESS.md, and stops.
@@ -548,7 +549,7 @@ All haptics can be turned off in settings.
 - **Daily:** a month calendar of gem tokens (earned days glow), today's challenge card (with today's medal once earned), a streak counter, and the Share button for the `DailyShareCard` (§2.9).
 - **Shop:** tabs for Skins, Themes, Coins and Remove Ads. Each skin shows a **live preview mini-board** running a looped clear animation in that skin. Real-money prices come from the store, never hard-coded.
 - **Results:** score count-up, best-score comparison, coins earned (with a rewarded "×2" option), stats (lines, prism lines, 7/8 near-misses, gems burst, best streak), Replay (primary) and Home. When the run ended within 15% of the best score, say how close ("312 short of your best"). Replay starts a new run in under 1 second with no extra screens.
-- **Settings:** sound, music, haptics, colorblind glyphs, reduce motion, left-handed, language, restore purchases, privacy, credits and licenses.
+- **Settings:** sound, music, haptics, colorblind glyphs, reduce motion, left-handed, hints (the idle hint, P6.5: on for the first 3 runs, then off unless the player turns it on), language, restore purchases, privacy, credits and licenses.
 - **Tutorial:** see Phase 6.
 
 ---
@@ -751,7 +752,8 @@ Spec: §2.4 steps 3–10, §2.6, §4.3, §4.4.
 - **P4.5** Re-run `tool/simulate.dart` (built in P1.10) with the rules as they now stand, including any changes from GATE-S18 feedback: 10,000 seeded games with each bot, with the same metrics and targets as P1.10. If a target is missed, tune `GameConfig` with the §0.5 auto-tuning rule (numbers only at this stage; logged as `auto` in DECISIONS.md). Also derive the Daily medal thresholds (§2.9) from the heuristic bot's score percentiles.
 - **P4.6** Scenes `prism_clear_t150`, `gem_burst_t200`, `combo_streak5`, plus motion strips for each. Run the §9 protocol.
 - **P4.7** Profile a 3-depth chain and confirm the §4.9 budget.
-- **Done when:** all mechanics are fully juiced, the simulation and tuning are done, performance is within budget, and the automated play-test passes. The phase then waits at **GATE-S24**.
+- **P4.8** Pacing pass from the GATE-S24 feedback (S24b, D057): cut the waits before the next drop (drop lock, freezes, chain spacing, the Prism Piece's arrival) to about half, measured by a pacing test over seeded bot runs, and add a "CHAIN ×N" callout for chain waves.
+- **Done when:** all mechanics are fully juiced, the simulation and tuning are done, performance is within budget, and the automated play-test passes. The phase then waits at **GATE-S24**; its feedback is P4.8 (S24b).
 
 ### Phase 5 — Audio
 Spec: §5.
@@ -767,9 +769,9 @@ Spec: §4.7, §6.3, §6.4 (results, settings), §8.4.
 - **P6.2** Home screen: glass block logo, attract-mode bot game behind a blur, buttons, dock, daily chest stub.
 - **P6.3** Pause, full Results (with stats), Settings (every option from §6.4, all working), Credits/Licenses.
 - **P6.4** `SaveService`: versioned `SaveData`, migrations, corruption fallback (backup file), save after every turn and on pause, exact resume.
-- **P6.5** Interactive tutorial in 3 steps on a preset board: (1) drag and clear a line, (2) complete a single-color line for a Prism Clear, (3) join two same-color pieces to form a Gem, then burst it. The player's hand is guided by a glowing ghost finger. It can be skipped and replayed from Settings.
-- **P6.6** Scenes `home`, `settings`, `tutorial_step2`, and the full results screen. Run the §9 protocol.
-- **Done when:** a fresh install leads through the tutorial into a game, killing the app at any point resumes exactly, and every screen passes §9.
+- **P6.5** Interactive tutorial in 3 steps on a preset board: (1) drag and clear a line, (2) see a 7/8 near-miss with its tag and odd cell, then complete a single-color line for a Prism Clear, (3) join two same-color pieces to form a Gem, then burst it. The player's hand is guided by a glowing ghost finger. It can be skipped and replayed from Settings. **First-time help** (GATE-S24 feedback, D057): a one-line tip the first time each mechanic appears in a real run (shown once, never blocking input); an **idle hint**: after 8 s without a touch the ghost finger shows one good move (the heuristic bot's choice); on for the player's first 3 runs, then off unless turned on in Settings → Hints; never in the Daily official attempt; and a **How to play** page (from Pause and Settings) with one small live board per rule.
+- **P6.6** Scenes `home`, `settings`, `tutorial_step2`, `how_to_play`, `idle_hint`, and the full results screen. Run the §9 protocol.
+- **Done when:** a fresh install leads through the tutorial into a game, killing the app at any point resumes exactly, and every screen passes §9. The phase then waits at **GATE-S32**, where someone new plays it.
 
 ### Phase 7 — Journey & Daily Puzzle
 Spec: §2.9, §6.4 (journey, daily).
@@ -802,7 +804,7 @@ Spec: §7.
 
 ### Phase 10 — Analytics, Crash Reporting & Remote Config
 - **P10.1** Write `docs/FIREBASE_SETUP.md` and add it to USER_ACTIONS. Set up Firebase conditionally: it starts only if `google-services.json` is present, and otherwise no-op services run (§0.6).
-- **P10.2** Event taxonomy: `tutorial_step`, `run_start`, `run_end{score,placements,duration,cause,mode}`, `prism_clear`, `gem_burst{depth}`, `streak_peak`, `level_start/complete/fail{id,stars,moves}`, `daily_play`, `daily_share{medal}`, `shop_view{tab}`, `iap_begin/success/fail{product}`, `ad_offer/ad_complete{placement}`, `powerup_use{type}`, `skin_equip{id}`.
+- **P10.2** Event taxonomy: `tutorial_step`, `tip_shown{id}`, `hint_shown{mode}`, `run_start`, `run_end{score,placements,duration,cause,mode}`, `prism_clear`, `gem_burst{depth}`, `streak_peak`, `level_start/complete/fail{id,stars,moves}`, `daily_play`, `daily_share{medal}`, `shop_view{tab}`, `iap_begin/success/fail{product}`, `ad_offer/ad_complete{placement}`, `powerup_use{type}`, `skin_equip{id}`.
 - **P10.3** Remote Config for the generator weights, mercy parameters, ad caps, coin rewards and the starter-pack window. Values are applied only between runs, and every key has a safe default.
 - **P10.4** Crashlytics, with non-fatals for save corruption, purchase errors and shader compile failures.
 - **Done when:** the no-op and Firebase paths both build, and the events are verified by unit tests using a recording analytics fake. DebugView and Remote Config live checks are ⏸ deferred to USER_ACTIONS.
@@ -817,7 +819,7 @@ Spec: §7.
 - **Done when:** the signed release AAB is built, the checklist is complete, and USER_ACTIONS.md holds a complete, ordered launch checklist for the user (accounts, IDs, upload, backups).
 
 ### Phase 12 — Post-launch (optional, each item on request)
-Season Pass (a 30-tier glass-relic track), weekly events (special board shapes and modifiers), Play Games Services cloud save and leaderboards, an iOS build via Codemagic or a Mac, localization (ES, PT-BR, DE, FR, HI, JA, KO), more Journey levels (each still built around one idea), and the cosmetics held back from launch: skins `neonCircuit`, `auroraIce`, `moltenMetal`, `pixelArcade`; themes `desertObservatory`, `cherryDusk`, `voidRift` (with the `theme_void` product).
+Season Pass (a 30-tier glass-relic track), weekly events (special board shapes and modifiers), Play Games Services cloud save and leaderboards, an iOS build via Codemagic or a Mac, localization (ES, PT-BR, DE, FR, HI, JA, KO), more Journey levels (each still built around one idea), a timed mode (for example a 2-minute score attack; at GATE-S24 the user agreed to keep Classic and the Journey levels free of a clock, D057), and the cosmetics held back from launch: skins `neonCircuit`, `auroraIce`, `moltenMetal`, `pixelArcade`; themes `desertObservatory`, `cherryDusk`, `voidRift` (with the `theme_void` product).
 
 ---
 

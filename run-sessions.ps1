@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-  Runs Chromatile build sessions (SESSIONS.md S01-S54 plus S06b) unattended,
+  Runs Chromatile build sessions (SESSIONS.md S01-S54 plus S06b and S24b) unattended,
   one fresh Claude Code context per session. Stops with exit code 4 at each
-  human gate (after S13, S18, S24, S27); tick the gate in USER_ACTIONS.md and
+  human gate (after S13, S18, S24, S27, S32); tick the gate in USER_ACTIONS.md and
   run the script again to continue.
 
 .EXAMPLE
@@ -35,7 +35,7 @@ You are running ONE session of the Chromatile build plan, unattended, in a fresh
 
 Follow SESSIONS.md "How each session runs" exactly (start ritual, announce, steps, verify, end ritual + handoff checklist + commit). If CLAUDE.md / PROGRESS.md do not exist yet, the current session is S01.
 
-Run ONLY the current session's block, then stop. Do NOT continue into the next block's start ritual - an external runner starts a fresh context for the next session. If the session is already half done ("Resume S<NN> at step X" in PROGRESS.md), resume it. Session order is the order of the blocks in SESSIONS.md (S06b comes after S06).
+Run ONLY the current session's block, then stop. Do NOT continue into the next block's start ritual - an external runner starts a fresh context for the next session. If the session is already half done ("Resume S<NN> at step X" in PROGRESS.md), resume it. Session order is the order of the blocks in SESSIONS.md (S06b comes after S06, S24b after S24).
 
 Human gates (BUILD_PLAN 0.5): if a GATE-S<NN> item in USER_ACTIONS.md is unticked and not waived in FEEDBACK.md, process any new FEEDBACK.md items, start no session, and report GATE for that gate's session. A session that ends by opening its own gate also reports GATE, not COMPLETE.
 
@@ -44,7 +44,7 @@ SESSION_RESULT: S<NN> COMPLETE     (every step is done or deferred, committed)
 SESSION_RESULT: S<NN> GATE         (S<NN> is done and committed; its human gate is open and waiting for the user)
 SESSION_RESULT: S<NN> PARTIAL      (progress committed and "Resume S<NN> at step X" written; needs another run)
 SESSION_RESULT: S<NN> BLOCKED      (a hard stop as defined by BUILD_PLAN; nothing more can be done unattended)
-SESSION_RESULT: ALL_DONE           (every session block, S01-S54 and S06b, was already complete before you started)
+SESSION_RESULT: ALL_DONE           (every session block, S01-S54, S06b and S24b, was already complete before you started)
 
 IMPORTANT: an automated script parses your reply. The SESSION_RESULT line is mandatory, must be plain text (no markdown, no code block), and must be the very last line - even after your summary. A reply without it is treated as a failure.
 '@
