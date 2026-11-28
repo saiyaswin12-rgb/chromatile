@@ -178,12 +178,14 @@ abstract final class FloatText {
   /// "PRISM ×4" lettering size, dp (D050).
   static const double prismSize = 26;
 
-  static final Map<String, (TextPainter, TextPainter)> _prismCache = {};
+  static final Map<String, (TextPainter, TextPainter, TextPainter)>
+  _prismCache = {};
 
   /// Paints "PRISM ×4" (§4.3) [t] seconds after its start, centered at
-  /// [anchor]: the line's color (`glow`) with a gold outline, a scale punch
-  /// 1.5 → 1.0 (`easeOutBack`, 200 ms), rising like the score text while
-  /// it lasts and fading over its last 250 ms (`Motion.prismText`).
+  /// [anchor]: the line's color (`glow`) with a gold outline over a dark
+  /// under-stroke (as "CHAIN ×N"), a scale punch 1.5 → 1.0 (`easeOutBack`,
+  /// 200 ms), rising like the score text while it lasts and fading over its
+  /// last 250 ms (`Motion.prismText`).
   static void paintPrism(
     Canvas canvas,
     PrismTextCue cue,
@@ -195,7 +197,7 @@ abstract final class FloatText {
     if (t < 0 || t >= total) return;
     final sw = Tokens.swatch(cue.color);
     final key = '${cue.label}|${cue.color.name}';
-    final (outline, fill) = _prismCache[key] ??= () {
+    final (backing, outline, fill) = _prismCache[key] ??= () {
       TextPainter make(TextStyle style) => TextPainter(
         text: TextSpan(text: cue.label, style: style),
         textDirection: TextDirection.ltr,
@@ -206,6 +208,18 @@ abstract final class FloatText {
         letterSpacing: 1.5,
       );
       return (
+        // S24b: a dark under-stroke instead of two blurred text shadows.
+        // The text stays on screen through a storm's burst freezes, where
+        // re-blurring it every frame cost raster time (as "CHAIN ×N" did).
+        make(
+          base.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 10
+              ..strokeJoin = StrokeJoin.round
+              ..color = Tokens.bgDeep.withValues(alpha: 0.88),
+          ),
+        ),
         make(
           base.copyWith(
             foreground: Paint()
@@ -213,16 +227,6 @@ abstract final class FloatText {
               ..strokeWidth = 4
               ..strokeJoin = StrokeJoin.round
               ..color = Tokens.gold,
-            shadows: [
-              Shadow(
-                color: Tokens.bgDeep.withValues(alpha: 0.9),
-                blurRadius: 10,
-              ),
-              Shadow(
-                color: Tokens.lampWarm.withValues(alpha: 0.6),
-                blurRadius: 20,
-              ),
-            ],
           ),
         ),
         make(base.copyWith(color: Color.lerp(sw.glow, sw.light, 0.35))),
@@ -260,6 +264,7 @@ abstract final class FloatText {
       ..translate(c.dx, c.dy)
       ..scale(pop);
     final at = Offset(-fill.width / 2, -fill.height / 2);
+    backing.paint(canvas, at);
     outline.paint(canvas, at);
     fill.paint(canvas, at);
     canvas.restore();

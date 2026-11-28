@@ -1,15 +1,18 @@
 # Progress
 **Current session:** S24b — GATE-S24 feedback: pacing pass & chain callout   **Phase:** P4   **Status:** in progress (GATE-S24 passed, D057)
-**Next action:** Resume S24b at step 5. Steps 1–4 are done: pacing test, D058 pacing, CHAIN callout, P4 recapture and §9 review in P4.md. First run `flutter test`; the last change, cheaper callout drawing in `float_text.dart`, has passed `flutter analyze` but not the tests. Then re-bench on the web: `flutter build web --profile --no-web-resources-cdn`, then `bench_web.mjs` for `chain_bench` and `storm_bench`, two rounds each. Same-host A/B before that change (2026-11-28, mains power):
+**Next action:** Resume S24b at step 5. Steps 1–4 are done: pacing test, D058 pacing, CHAIN callout, P4 recapture and §9 review in P4.md. The cheaper callout (`float_text.dart`) passes `flutter test` (441 passed, 1 skipped as before) and the web profile build is current. Same-host web benches (2026-11-28, mains power unless noted):
 
 | Bench | Frames over 16.6 ms | Raster p95 |
 |---|---|---|
 | Chain, S24 pacing | 7/1009 | 7.8 ms |
-| Chain, S24b pacing | 13–52 / 715–819 | 13–16 ms |
+| Chain, S24b pacing, first callout | 13–52 / 715–819 | 13–16 ms |
+| **Chain, S24b + cheaper callout** (15:48, 15:50) | **8/752, 11/826** (chain 1 first use: 11 and 10 of them; chains 3–8: 1 and 1) | **10.1, 10.4 ms** |
 | Storm, S24 pacing | 55–68 / ~900 | 16.7–17.6 ms |
-| Storm, S24b pacing | ~88 / 765 | ~20.6 ms |
+| Storm, S24b pacing, first callout | ~88 / 765 | ~20.6 ms |
+| **Storm, S24b + cheaper callout** (15:52) | **74/756** (≈9 per storm, 100–500 ms after the drop; 31 of them before the ripple starts) | **21.0 ms** |
+| Storm round 2 (15:54) | invalid: the host went on **battery at 15:53** (Kernel-Power 105) | — |
 
-If the chain is still over budget, the next lever is the chain wave spacing (80 → ~100 ms) while keeping the pacing targets (`pacing_test`). Then the emulator storm bench and the P4 play-test (APKs into `build/s24b/`), one heavy job at a time. The last run was killed for **low memory** (7.7 GB host). The temporary A/B worktree `D:\dev\chromatile_ab` is outside the project: the user decides whether to remove it (`git worktree remove --force D:\dev\chromatile_ab`).
+The chain is back in budget (wave spacing stays 80 ms). The storm's slow frames sit in the three burst freezes (game time 254, 334, 414 ms; scratch timeline dump), where the chain alone stays in budget, so the extra cost is what the storm adds: the PRISM ×4 text, rainbow shards, the fire rim and the badge. **Done since (on battery, not yet measured):** the PRISM ×4 text got the CHAIN callout's dark under-stroke instead of its two blurred text shadows (`float_text.dart`; `prism_clear_t150`, `meter_charge_t600` and the `prism_clear` strip recaptured: it reads as well or better; the PRISM tests pass). **Next, on mains power:** `flutter build web --profile --no-web-resources-cdn` (the capture left a release build in `build/web`), then storm ×2, `--t 1` (no fire) and `--t 2` (no Prism), and chain ×1 as a check. If the storm is still over the S24 level (p95 ≈ 17 ms), the next candidates are the badge number's two blurred shadows (22 px when hot) and the COMBO label's blur. Note: chain 3+ median is 690 ms against the 700 ms target, so wave spacing 80 → 100 would break `pacing_test`. Then the emulator storm bench and the P4 play-test (APKs into `build/s24b/`), one heavy job at a time. The last run was killed for **low memory** (7.7 GB host). The temporary A/B worktree `D:\dev\chromatile_ab` is outside the project: the user decides whether to remove it (`git worktree remove --force D:\dev\chromatile_ab`).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Partial steps (⚠️, retry at the next start):** S24 step 3 (frame profile) and step 5 (device play-test): host on battery, CPU throttled (D056) → retried in S24b step 5 (D057)
 **Blocked tests (skipped after the cap):** none
