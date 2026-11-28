@@ -1,6 +1,15 @@
 # Progress
 **Current session:** S24b — GATE-S24 feedback: pacing pass & chain callout   **Phase:** P4   **Status:** in progress (GATE-S24 passed, D057)
-**Next action:** S24b step 1 (pacing test). S24 steps 3 and 5 are retried in S24b step 5, on mains power (`Get-CimInstance Win32_Battery` → BatteryStatus 2 = AC), rebuilt from the S24b code: web `storm_bench` (4 rows in `docs/reports/P4_playtest.md` §2), emulator storm APK, then the P4 play-test APK.
+**Next action:** Resume S24b at step 5. Steps 1–4 are done: pacing test, D058 pacing, CHAIN callout, P4 recapture and §9 review in P4.md. First run `flutter test`; the last change, cheaper callout drawing in `float_text.dart`, has passed `flutter analyze` but not the tests. Then re-bench on the web: `flutter build web --profile --no-web-resources-cdn`, then `bench_web.mjs` for `chain_bench` and `storm_bench`, two rounds each. Same-host A/B before that change (2026-11-28, mains power):
+
+| Bench | Frames over 16.6 ms | Raster p95 |
+|---|---|---|
+| Chain, S24 pacing | 7/1009 | 7.8 ms |
+| Chain, S24b pacing | 13–52 / 715–819 | 13–16 ms |
+| Storm, S24 pacing | 55–68 / ~900 | 16.7–17.6 ms |
+| Storm, S24b pacing | ~88 / 765 | ~20.6 ms |
+
+If the chain is still over budget, the next lever is the chain wave spacing (80 → ~100 ms) while keeping the pacing targets (`pacing_test`). Then the emulator storm bench and the P4 play-test (APKs into `build/s24b/`), one heavy job at a time. The last run was killed for **low memory** (7.7 GB host). The temporary A/B worktree `D:\dev\chromatile_ab` is outside the project: the user decides whether to remove it (`git worktree remove --force D:\dev\chromatile_ab`).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
 **Partial steps (⚠️, retry at the next start):** S24 step 3 (frame profile) and step 5 (device play-test): host on battery, CPU throttled (D056) → retried in S24b step 5 (D057)
 **Blocked tests (skipped after the cap):** none

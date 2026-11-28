@@ -243,15 +243,20 @@ abstract final class FloatText {
         .clamp(half, math.max(half, screenWidth - half))
         .toDouble();
     final c = Offset(cx, anchor.dy - rise);
-    canvas
-      ..saveLayer(
+    // A layer only while fading out (S24b: an opaque layer is wasted work).
+    if (fade < 0.999) {
+      canvas.saveLayer(
         Rect.fromCenter(
           center: c,
           width: fill.width * 1.6 + 80,
           height: fill.height * 1.6 + 80,
         ),
         Paint()..color = Color.fromRGBO(255, 255, 255, fade.clamp(0, 1)),
-      )
+      );
+    } else {
+      canvas.save();
+    }
+    canvas
       ..translate(c.dx, c.dy)
       ..scale(pop);
     final at = Offset(-fill.width / 2, -fill.height / 2);
@@ -311,6 +316,9 @@ abstract final class FloatText {
               ..color = Tokens.bgDeep.withValues(alpha: 0.88),
           ),
         ),
+        // No blurred shadows (the under-stroke gives the contrast): text
+        // blurs re-render every frame of the punch and cost raster time in
+        // the busiest frames of a chain (S24b web bench).
         make(
           base.copyWith(
             foreground: Paint()
@@ -318,16 +326,6 @@ abstract final class FloatText {
               ..strokeWidth = 4
               ..strokeJoin = StrokeJoin.round
               ..color = Tokens.gold,
-            shadows: [
-              Shadow(
-                color: Tokens.bgDeep.withValues(alpha: 0.9),
-                blurRadius: 10,
-              ),
-              Shadow(
-                color: Tokens.lampWarm.withValues(alpha: 0.6),
-                blurRadius: 20,
-              ),
-            ],
           ),
         ),
         make(base.copyWith(color: Color.lerp(sw.glow, sw.light, 0.35))),
@@ -347,15 +345,22 @@ abstract final class FloatText {
         .clamp(half, math.max(half, screenWidth - half))
         .toDouble();
     final c = Offset(cx, anchor.dy - rise);
-    canvas
-      ..saveLayer(
-        Rect.fromCenter(
-          center: c,
-          width: fill.width * 1.7 + 80,
-          height: fill.height * 1.7 + 80,
-        ),
+    final bounds = Rect.fromCenter(
+      center: Offset.zero,
+      width: fill.width + 24,
+      height: fill.height + 24,
+    );
+    // A layer only while fading out (an opaque layer is wasted work).
+    final count = canvas.getSaveCount();
+    if (fade < 0.999) {
+      canvas.saveLayer(
+        bounds.shift(c).inflate(fill.width),
         Paint()..color = Color.fromRGBO(255, 255, 255, fade.clamp(0, 1)),
-      )
+      );
+    } else {
+      canvas.save();
+    }
+    canvas
       ..translate(c.dx, c.dy)
       ..scale(pop);
     final at = Offset(-fill.width / 2, -fill.height / 2);
@@ -364,13 +369,13 @@ abstract final class FloatText {
     fill.paint(canvas, at);
     if (flash > 0) {
       canvas.saveLayer(
-        null,
+        bounds,
         Paint()..color = Color.fromRGBO(255, 255, 255, 0.75 * flash),
       );
       white.paint(canvas, at);
       canvas.restore();
     }
-    canvas.restore();
+    canvas.restoreToCount(count);
   }
 
   /// "PRISTINE" lettering size, dp (D052).
