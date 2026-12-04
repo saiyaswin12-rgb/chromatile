@@ -1,0 +1,14 @@
+{
+  "name": "clear3",
+  "description": "Three lines: a C major arpeggio in glass over a soft low C, a shimmer of sparks",
+  "seed": 403,
+  "layers": [
+    { "type": "partials", "preset": "glass", "freq": "C5", "t60": 1.2, "a": 0.004, "detune": 0.6, "amp": 0.4 },
+    { "type": "notes", "inst": { "preset": "glass", "t60": 1.3, "a": 0.002, "detune": 0.8, "strike": 0.08 },
+      "seq": [[0, "C6", 1], [0.025, "E6", 0.6], [0.05, "G6", 0.5], [0.075, "C7", 0.4]] },
+    { "type": "sparkle", "count": 14, "start": 0.03, "spread": 0.4, "curve": 1.4, "lo": "C7", "hi": "C8", "t60": [0.12, 0.4], "amp": 0.14, "fade": 0.5, "track": true },
+    { "type": "noise", "color": "pink", "env": { "a": 0.01, "t60": 0.3 }, "amp": 0.09,
+      "filter": { "type": "bandpass", "freq": 4000, "freqEnd": 8000, "sweep": 0.25, "q": 0.8 } }
+  ],
+  "reverb": { "mix": 0.34, "t60": 1.6, "predelay": 0.014 }
+}

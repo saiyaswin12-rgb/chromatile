@@ -1,0 +1,14 @@
+{
+  "name": "newBest",
+  "description": "New best score: a quick celesta fanfare (G5 C6 E6 G6) landing on a glass C chord with sparks",
+  "seed": 1101,
+  "layers": [
+    { "type": "notes", "inst": { "preset": "celesta", "t60": 0.7, "a": 0.002, "strike": 0.06 },
+      "seq": [[0, "G5", 0.75], [0.09, "C6", 0.8], [0.18, "E6", 0.85], [0.27, "G6", 0.9]] },
+    { "type": "notes", "start": 0.4, "inst": { "preset": "glass", "t60": 1.6, "a": 0.003, "detune": 1 },
+      "seq": [[0, "C6", 0.8], [0.01, "E6", 0.55], [0.02, "G6", 0.5], [0.03, "C7", 0.45]] },
+    { "type": "partials", "start": 0.4, "preset": "celesta", "freq": "C5", "t60": 1.2, "amp": 0.4 },
+    { "type": "sparkle", "count": 14, "start": 0.4, "spread": 0.6, "curve": 1.4, "lo": "C7", "hi": "E8", "t60": [0.1, 0.35], "amp": 0.12, "fade": 0.6 }
+  ],
+  "reverb": { "mix": 0.32, "t60": 1.6, "predelay": 0.014 }
+}

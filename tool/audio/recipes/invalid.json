@@ -1,0 +1,12 @@
+{
+  "name": "invalid",
+  "description": "Drop refused: two muted wooden notes stepping down, soft and short (never a buzzer)",
+  "seed": 301,
+  "layers": [
+    { "type": "notes", "inst": { "preset": "marimba", "t60": 0.22, "a": 0.002, "strike": 0.15 },
+      "seq": [[0, "D4", 1], [0.11, "A3", 0.85]],
+      "filter": { "type": "lowpass", "freq": 1700, "q": 0.6 } }
+  ],
+  "filters": [{ "type": "highpass", "freq": 90 }],
+  "reverb": { "mix": 0.1, "t60": 0.35, "predelay": 0.005 }
+}

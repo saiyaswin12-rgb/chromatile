@@ -1,0 +1,12 @@
+{
+  "name": "meter",
+  "description": "A spark reaches the Prism Meter: two quick bright glass ticks, G6 then C7",
+  "seed": 801,
+  "layers": [
+    { "type": "notes", "inst": { "preset": "glass", "t60": 0.32, "a": 0.0015, "bright": 0.85 },
+      "seq": [[0, "G6", 0.7], [0.055, "C7", 0.9]] },
+    { "type": "sparkle", "count": 4, "start": 0.06, "spread": 0.12, "lo": "C7", "hi": "C8", "t60": [0.08, 0.2], "amp": 0.12, "fade": 0.4 }
+  ],
+  "filters": [{ "type": "highpass", "freq": 250 }],
+  "reverb": { "mix": 0.25, "t60": 0.8, "predelay": 0.01 }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "place",
+  "description": "Piece lands on the slab: a soft glass tap over a muted wooden knock",
+  "seed": 201,
+  "layers": [
+    { "type": "partials", "preset": "glass", "freq": "A5", "t60": 0.2, "a": 0.0012, "strike": 0.3, "bright": 0.85, "amp": 0.5 },
+    { "type": "osc", "wave": "sine", "freq": 210, "freqEnd": 140, "glide": 0.045, "env": { "a": 0.001, "t60": 0.1 }, "amp": 0.75 },
+    { "type": "noise", "color": "white", "env": { "a": 0.0005, "t60": 0.02 }, "amp": 0.28,
+      "filter": { "type": "lowpass", "freq": 3200, "q": 0.7 } }
+  ],
+  "filters": [{ "type": "highpass", "freq": 70 }, { "type": "lowpass", "freq": 9000 }],
+  "reverb": { "mix": 0.12, "t60": 0.4, "predelay": 0.005 },
+  "variants": [
+    { "name": "place_1", "pitch": 0, "seed": 201 },
+    { "name": "place_2", "pitch": -0.8, "seed": 202 },
+    { "name": "place_3", "pitch": 0.7, "seed": 203 }
+  ]
+}

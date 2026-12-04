@@ -1,0 +1,11 @@
+{
+  "name": "uiBack",
+  "description": "Back / close: the tap a fifth lower, bending down",
+  "seed": 1302,
+  "layers": [
+    { "type": "partials", "preset": "tick", "freq": "G6", "t60": 0.075, "a": 0.001, "bend": -2, "bendTime": 0.05, "strike": 0.12, "amp": 0.6 },
+    { "type": "noise", "color": "white", "env": { "a": 0.0004, "t60": 0.008 }, "amp": 0.13, "filter": { "type": "lowpass", "freq": 5000 } }
+  ],
+  "filters": [{ "type": "highpass", "freq": 300 }],
+  "reverb": { "mix": 0.08, "t60": 0.25, "predelay": 0.004 }
+}

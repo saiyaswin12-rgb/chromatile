@@ -1,0 +1,22 @@
+{
+  "name": "chime",
+  "description": "Combo note: a glass chime in C major pentatonic (§5 musical combo; streak level n plays the n-th note)",
+  "seed": 1501,
+  "layers": [
+    { "type": "partials", "preset": "glass", "freq": "C5", "t60": 1.2, "a": 0.002, "detune": 0.8, "strike": 0.1, "amp": 1 },
+    { "type": "partials", "preset": "sine", "freq": "C6", "t60": 0.7, "a": 0.004, "amp": 0.18 }
+  ],
+  "reverb": { "mix": 0.28, "t60": 1.2, "predelay": 0.012 },
+  "variants": [
+    { "name": "chime_c5", "pitch": 0 },
+    { "name": "chime_d5", "pitch": 2 },
+    { "name": "chime_e5", "pitch": 4 },
+    { "name": "chime_g5", "pitch": 7 },
+    { "name": "chime_a5", "pitch": 9 },
+    { "name": "chime_c6", "pitch": 12 },
+    { "name": "chime_d6", "pitch": 14 },
+    { "name": "chime_e6", "pitch": 16 },
+    { "name": "chime_g6", "pitch": 19 },
+    { "name": "chime_a6", "pitch": 21 }
+  ]
+}

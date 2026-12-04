@@ -1,0 +1,12 @@
+{
+  "name": "clear1",
+  "description": "One line cleared: a glass chime on C6 with its fifth and a few sparks (rooted on C so S27 can pitch it to the streak note)",
+  "seed": 401,
+  "layers": [
+    { "type": "partials", "preset": "glass", "freq": "C6", "t60": 0.9, "a": 0.002, "detune": 0.8, "strike": 0.1, "amp": 1 },
+    { "type": "partials", "preset": "glass", "freq": "G6", "t60": 0.6, "a": 0.002, "amp": 0.3, "start": 0.014 },
+    { "type": "sparkle", "count": 4, "start": 0.02, "spread": 0.16, "lo": "C7", "hi": "C8", "t60": [0.12, 0.3], "amp": 0.14, "fade": 0.4, "track": true },
+    { "type": "noise", "color": "pink", "env": { "a": 0.004, "t60": 0.16 }, "amp": 0.07, "filter": { "type": "highpass", "freq": 5000 } }
+  ],
+  "reverb": { "mix": 0.3, "t60": 1.2, "predelay": 0.012 }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "clear2",
+  "description": "Two lines: C6, G6 and C7 strummed, more sparks",
+  "seed": 402,
+  "layers": [
+    { "type": "notes", "inst": { "preset": "glass", "t60": 1.1, "a": 0.002, "detune": 0.8, "strike": 0.08 },
+      "seq": [[0, "C6", 1], [0.03, "G6", 0.55], [0.06, "C7", 0.4]] },
+    { "type": "sparkle", "count": 8, "start": 0.03, "spread": 0.25, "lo": "C7", "hi": "C8", "t60": [0.12, 0.35], "amp": 0.14, "fade": 0.4, "track": true },
+    { "type": "noise", "color": "pink", "env": { "a": 0.006, "t60": 0.22 }, "amp": 0.08, "filter": { "type": "highpass", "freq": 4500 } }
+  ],
+  "reverb": { "mix": 0.32, "t60": 1.4, "predelay": 0.012 }
+}

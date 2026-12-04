@@ -1,0 +1,19 @@
+{
+  "name": "pristine",
+  "description": "Pristine (board emptied): a warm swelling pad, a celesta run up three octaves, a glass bell and a long shimmer",
+  "seed": 1001,
+  "layers": [
+    { "type": "osc", "wave": "saw", "unison": 3, "spread": 9, "freq": "C4", "env": { "a": 0.18, "d": 0.7, "s": 0.5, "dur": 1.4, "r": 1.3 }, "amp": 0.16,
+      "filter": { "type": "lowpass", "freq": 1600, "q": 0.6 } },
+    { "type": "osc", "wave": "saw", "unison": 3, "spread": 9, "freq": "G4", "env": { "a": 0.18, "d": 0.7, "s": 0.5, "dur": 1.4, "r": 1.3 }, "amp": 0.12,
+      "filter": { "type": "lowpass", "freq": 1600, "q": 0.6 } },
+    { "type": "osc", "wave": "triangle", "unison": 2, "spread": 6, "freq": "E5", "env": { "a": 0.25, "d": 0.7, "s": 0.5, "dur": 1.4, "r": 1.3 }, "amp": 0.12 },
+    { "type": "partials", "preset": "bell", "freq": "C5", "t60": 2.2, "a": 0.003, "detune": 0.5, "amp": 0.45 },
+    { "type": "notes", "inst": { "preset": "celesta", "t60": 1.1, "a": 0.002, "strike": 0.06 },
+      "seq": [[0.05, "C5", 0.7], [0.12, "E5", 0.72], [0.19, "G5", 0.74], [0.26, "C6", 0.78], [0.33, "E6", 0.8], [0.4, "G6", 0.84], [0.47, "C7", 0.9]] },
+    { "type": "notes", "start": 0.55, "inst": { "preset": "glass", "t60": 1.8, "a": 0.003, "detune": 1.2 },
+      "seq": [[0, "C7", 0.5], [0.015, "G7", 0.25], [0.03, "E7", 0.3]] },
+    { "type": "sparkle", "count": 30, "start": 0.3, "spread": 1.5, "curve": 1.3, "lo": "C7", "hi": "E8", "t60": [0.12, 0.45], "amp": 0.11, "fade": 0.6 }
+  ],
+  "reverb": { "mix": 0.4, "t60": 2.4, "predelay": 0.018 }
+}

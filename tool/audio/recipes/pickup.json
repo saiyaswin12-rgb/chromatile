@@ -1,0 +1,13 @@
+{
+  "name": "pickup",
+  "description": "Piece lifted from the tray: a light glass tick that bends up, with a breath of air",
+  "seed": 101,
+  "layers": [
+    { "type": "partials", "preset": "tick", "freq": "G6", "t60": 0.09, "a": 0.002, "bend": 3, "bendTime": 0.06, "amp": 0.55 },
+    { "type": "partials", "preset": "glass", "freq": "D6", "t60": 0.12, "a": 0.004, "bend": 3, "bendTime": 0.06, "amp": 0.25, "start": 0.012 },
+    { "type": "noise", "color": "pink", "env": { "a": 0.018, "t60": 0.08 }, "amp": 0.3,
+      "filter": { "type": "bandpass", "freq": 2400, "freqEnd": 5200, "sweep": 0.08, "q": 0.9 } }
+  ],
+  "filters": [{ "type": "highpass", "freq": 300 }],
+  "reverb": { "mix": 0.12, "t60": 0.35, "predelay": 0.006 }
+}

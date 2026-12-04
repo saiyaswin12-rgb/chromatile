@@ -1,0 +1,17 @@
+{
+  "name": "gameOver",
+  "description": "Game over: a soft descending marimba line (A5 G5 E5 D5 C5) over a warm low pad; calm, not sad",
+  "seed": 1201,
+  "layers": [
+    { "type": "notes", "inst": { "preset": "marimba", "t60": 0.9, "a": 0.003, "strike": 0.08 },
+      "seq": [[0, "A5", 0.8], [0.22, "G5", 0.75], [0.44, "E5", 0.72], [0.66, "D5", 0.7], [0.95, "C5", 0.85]],
+      "filter": { "type": "lowpass", "freq": 3200, "q": 0.6 } },
+    { "type": "notes", "inst": { "preset": "celesta", "t60": 1.4, "a": 0.003 },
+      "seq": [[0.95, "C6", 0.3], [0.95, "G5", 0.25]] },
+    { "type": "osc", "wave": "triangle", "unison": 2, "spread": 7, "freq": "C3", "env": { "a": 0.4, "d": 1, "s": 0.6, "dur": 1.8, "r": 1.1 }, "amp": 0.3,
+      "filter": { "type": "lowpass", "freq": 900, "q": 0.6 } },
+    { "type": "osc", "wave": "triangle", "unison": 2, "spread": 7, "freq": "G3", "env": { "a": 0.5, "d": 1, "s": 0.6, "dur": 1.8, "r": 1.1 }, "amp": 0.22,
+      "filter": { "type": "lowpass", "freq": 900, "q": 0.6 } }
+  ],
+  "reverb": { "mix": 0.35, "t60": 2.0, "predelay": 0.016 }
+}

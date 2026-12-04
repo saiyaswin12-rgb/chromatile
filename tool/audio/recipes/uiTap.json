@@ -1,0 +1,11 @@
+{
+  "name": "uiTap",
+  "description": "Button tap: a tiny soft glass tick",
+  "seed": 1301,
+  "layers": [
+    { "type": "partials", "preset": "tick", "freq": "C7", "t60": 0.06, "a": 0.001, "strike": 0.15, "amp": 0.6 },
+    { "type": "noise", "color": "white", "env": { "a": 0.0004, "t60": 0.008 }, "amp": 0.15, "filter": { "type": "lowpass", "freq": 6000 } }
+  ],
+  "filters": [{ "type": "highpass", "freq": 400 }],
+  "reverb": { "mix": 0.08, "t60": 0.25, "predelay": 0.004 }
+}

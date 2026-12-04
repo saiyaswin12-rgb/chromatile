@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "capture": "node screenshots/capture.mjs",
-    "serve": "node serve_web.mjs"
+    "serve": "node serve_web.mjs",
+    "synth": "node audio/synth.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.0"
