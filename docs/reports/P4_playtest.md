@@ -88,6 +88,25 @@ Scaled to the S20 conditions, the storm's raster p95 would be about 7.4 × 41.7 
 
 Nothing in the session can change the power source, and §0.5 forbids weakening the test (a 60 s snap wait would let a broken snap hang instead of fail). The steps are marked ⚠️, with the retry as the next start ritual's first action (SESSIONS "How each session runs" 5).
 
+### S24b retry (step 5, 2026-12-04): ⚠️ again, host on battery
+S24b changed the timings these checks measure (D058), so the retry was moved after the pacing pass (D057). At step 5 the host was on battery once more:
+
+| When | Battery | CPU clock | Evidence |
+|---|---|---|---|
+| 2026-11-28 15:53 | — | — | Kernel-Power 105 (power source change) in the middle of the storm round 2 web bench; that round is invalid |
+| 2026-12-04 11:07 | 96%, discharging (`Win32_Battery` BatteryStatus 1; `BatteryStatus` PowerOnline False, 11.9 W) | 798 / 1,896 MHz | Kernel-Power 105 at 10:54, 13 min before step 5; `flutter analyze` took 333 s |
+
+What was measured on mains power before the host went on battery (2026-11-28, web profile, same host; `PROGRESS.md`):
+
+| Bench | Frames over 16.6 ms | Raster p95 |
+|---|---|---|
+| Chain, S24 pacing | 7 / 1,009 | 7.8 ms |
+| **Chain, S24b + cheaper callout** (2 runs) | **8 / 752, 11 / 826** (all but 1–2 at the chain's first use) | **10.1, 10.4 ms** |
+| Storm, S24 pacing | 55–68 / ~900 | 16.7–17.6 ms |
+| Storm, S24b + cheaper callout | 74 / 756 (≈ 9 per storm, in the three burst freezes) | 21.0 ms |
+
+The chain alone is in budget. The storm is not yet: its slow frames come from what it adds over the chain (PRISM ×4 text, rainbow shards, fire rim, badge). Since that run the PRISM ×4 text lost its two blurred shadows for the chain callout's dark under-stroke; that change is not measured yet. Next candidates if the storm is still over the S24 level: the badge number's two blurred shadows and the COMBO label's blur. **The emulator storm bench and the seeded P4 play-test (20 runs) were not run**; both, and the storm web re-bench, are the first action of the next session start on mains power (D059). The play-test seeds stay valid: S24b changed timings only, not the rules, the generator or the bot.
+
 ## 4. VFX intensity and readability (motion strips, self-evaluation)
 
 Strips: `docs/screenshots/P4/strips/` (recaptured in S24).
@@ -114,6 +133,6 @@ The "7/8" tag after a near miss is the only thing that teaches the Prism rule. T
 |---|---|
 | Every Color Alchemy event has its own look (fusion, Prism, burst, meter, Prism Piece, Pristine, streak) | ✅ (contact sheet `docs/screenshots/P4/contact_P4.png`) |
 | Effects stay above the particles and keep the board readable after ≤ 1 s | ✅ (strips) |
-| Freeze-frames are short: Prism 70 ms, burst waves 90/120/150 ms (capped at 180 ms) | ✅ (S19/S20 tests) |
+| Freeze-frames are short: Prism 70 ms, burst waves 90/120/150 ms (capped at 180 ms). **S24b (D058):** Prism 50 ms, burst waves 50/60/70/80 ms (capped at 90 ms) | ✅ (S19/S20 tests, `pacing_test.dart`) |
 | Input lock never longer than the effect (§8.4) | ✅ (S16/S20 tests); real-gesture proof on the device ⚠️ (section 1) |
 | Frame budget during a chain + Prism + fire | ⚠️ (section 2: relative cost known, absolute number needs mains power) |

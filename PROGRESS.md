@@ -1,20 +1,8 @@
 # Progress
-**Current session:** S24b — GATE-S24 feedback: pacing pass & chain callout   **Phase:** P4   **Status:** in progress (GATE-S24 passed, D057)
-**Next action:** Resume S24b at step 5. Steps 1–4 are done: pacing test, D058 pacing, CHAIN callout, P4 recapture and §9 review in P4.md. The cheaper callout (`float_text.dart`) passes `flutter test` (441 passed, 1 skipped as before) and the web profile build is current. Same-host web benches (2026-11-28, mains power unless noted):
-
-| Bench | Frames over 16.6 ms | Raster p95 |
-|---|---|---|
-| Chain, S24 pacing | 7/1009 | 7.8 ms |
-| Chain, S24b pacing, first callout | 13–52 / 715–819 | 13–16 ms |
-| **Chain, S24b + cheaper callout** (15:48, 15:50) | **8/752, 11/826** (chain 1 first use: 11 and 10 of them; chains 3–8: 1 and 1) | **10.1, 10.4 ms** |
-| Storm, S24 pacing | 55–68 / ~900 | 16.7–17.6 ms |
-| Storm, S24b pacing, first callout | ~88 / 765 | ~20.6 ms |
-| **Storm, S24b + cheaper callout** (15:52) | **74/756** (≈9 per storm, 100–500 ms after the drop; 31 of them before the ripple starts) | **21.0 ms** |
-| Storm round 2 (15:54) | invalid: the host went on **battery at 15:53** (Kernel-Power 105) | — |
-
-The chain is back in budget (wave spacing stays 80 ms). The storm's slow frames sit in the three burst freezes (game time 254, 334, 414 ms; scratch timeline dump), where the chain alone stays in budget, so the extra cost is what the storm adds: the PRISM ×4 text, rainbow shards, the fire rim and the badge. **Done since (on battery, not yet measured):** the PRISM ×4 text got the CHAIN callout's dark under-stroke instead of its two blurred text shadows (`float_text.dart`; `prism_clear_t150`, `meter_charge_t600` and the `prism_clear` strip recaptured: it reads as well or better; the PRISM tests pass). **Next, on mains power:** `flutter build web --profile --no-web-resources-cdn` (the capture left a release build in `build/web`), then storm ×2, `--t 1` (no fire) and `--t 2` (no Prism), and chain ×1 as a check. If the storm is still over the S24 level (p95 ≈ 17 ms), the next candidates are the badge number's two blurred shadows (22 px when hot) and the COMBO label's blur. Note: chain 3+ median is 690 ms against the 700 ms target, so wave spacing 80 → 100 would break `pacing_test`. Then the emulator storm bench and the P4 play-test (APKs into `build/s24b/`), one heavy job at a time. The last run was killed for **low memory** (7.7 GB host). The temporary A/B worktree `D:\dev\chromatile_ab` is outside the project: the user decides whether to remove it (`git worktree remove --force D:\dev\chromatile_ab`).
+**Current session:** S25 — Synth engine & SFX set   **Phase:** P5   **Status:** not started (S24b ⚠️: step 5 only, D059)
+**Next action:** Start S25. **First, at the start ritual (before any S25 work): retry S24b step 5 on mains power** (`Get-CimInstance Win32_Battery` → BatteryStatus 2; CPU near 1,896 MHz). Order, one heavy job at a time: (1) `flutter build web --profile --no-web-resources-cdn` (`build/web` holds a release build now), then `cd tool; node screenshots/bench_web.mjs --scene storm_bench --last STORM_DISTORT_BENCH` ×2, `--t 1` (no fire), `--t 2` (no Prism), and `--scene chain_bench --last DISTORT_BENCH` ×1 as a check. Last mains-power numbers (2026-11-28): chain 8/752 and 11/826 slow frames, raster p95 10.1/10.4 ms (in budget); storm 74/756, p95 21.0 ms (S24 pacing: 55–68/~900, 16.7–17.6 ms). The PRISM ×4 under-stroke change made since then is unmeasured. If the storm is still over the S24 level, the next candidates are the combo badge number's two blurred shadows (22 px when hot) and the COMBO label's blur. Wave spacing 80 → 100 ms would break `pacing_test` (chain 3+ median 694 vs 700). (2) Emulator storm bench (`flutter build apk --profile --dart-define=SCENE=storm_bench` with the emulator off, APK into `build/s24b/`). (3) Seeded P4 play-test (`-t integration_test/playtest_p4_test.dart`, APK into `build/s24b/`; the seeds are still valid). Write the results into `docs/reports/P4_playtest.md` §2–3 and P4.md, and tick P4.7 if the budget holds. If the host is on battery again: log it as debt here (P4.7 open) and go on with S25 (D059). The temporary A/B worktree `D:devchromatile_ab` is outside the project: the user decides whether to remove it (`git worktree remove --force D:devchromatile_ab`).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
-**Partial steps (⚠️, retry at the next start):** S24 step 3 (frame profile) and step 5 (device play-test): host on battery, CPU throttled (D056) → retried in S24b step 5 (D057)
+**Partial steps (⚠️, retry at the next start):** S24b step 5 = S24 step 3 (storm frame profile, web + emulator) and S24 step 5 (device play-test): host on battery at 798 MHz on 2026-12-04 (D059), as on 2026-11-28 (D056)
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none (GATE-S24 passed 2026-11-28, D057)
 
@@ -44,7 +32,7 @@ The chain is back in budget (wave spacing stays 80 ms). The storm's slow frames 
 - ✅ S22 — Streak system visuals (P4.3)
 - ✅ S23 — Balancing re-run & tuning proposal (P4.5)
 - ⚠️ S24 — Phase 4 review, tuning, performance, automated play-test (P4.6 P4.7) 🚦 GATE-S24
-- [ ] S24b — GATE-S24 feedback: pacing pass & chain callout (P4.8, + S24 steps 3 and 5 retry)
+- ⚠️ S24b — GATE-S24 feedback: pacing pass & chain callout (P4.8, + S24 steps 3 and 5 retry)
 - [ ] S25 — Synth engine & SFX set (P5.1 (SFX))
 - [ ] S26 — Ambient music & loudness (P5.1 (music) P5.4)
 - [ ] S27 — AudioService & wiring (P5.2 P5.3) 🚦 GATE-S27
@@ -77,15 +65,11 @@ The chain is back in budget (wave spacing stays 80 ms). The storm's slow frames 
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S24: step 1 ✅ · step 2 ✅ · step 3 ⚠️ · step 4 ✅ · step 5 ⚠️ · step 6 ✅ · step 7 ✅
-- Start ritual: no new FEEDBACK, no open gate; analyze 0, 432 tests green.
-- Step 1 (D055): c4 tier table applied (GameConfig, §2.8, conformance + generator tests); 10,000-game confirmation 7/8 targets (median placements 61, Gems 16 = D031 gap, color +42.4%); Daily medals 7,500 / 13,000 / 20,200 / 29,900 (GameConfig, §2.9); determinism hashes re-recorded, VM + dart2js OK; mercy fallback test now picks its fixture from the candidates.
-- Step 2: 11 P4 scenes + 10 strips recaptured and viewed, all ≥ 4 (preset boards unchanged).
-- Step 3 ⚠️: new `storm_bench` (+ `t` variants, `bench_web.mjs --t`); measured only on battery (CPU 798/1,896 MHz): web relative cost of the storm over the chain +3 ms raster avg / +23 ms p95; emulator worst frame 4.4 s raster (host-bound). Absolute §4.9 check needs mains power. P4.7 stays open.
-- Step 4: reference set byte-identical (new `tool/screenshots/compare.mjs`).
-- Step 5 ⚠️: `integration_test/playtest_p4_test.dart` + 20 seeds (`tool/playtest_seeds.dart`); device run timed out on the first drag at ~1 fps; the same drags pass in a VM gesture test. Retry on mains power first thing next session.
-- Step 6: P4.md (phase report), P4_playtest.md, `build/chromatile-s24-debug.apk`, release web build.
-- Step 7: GATE-S24 opened.
+S24b: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ⚠️ · step 6 ✅
+- Start ritual (2026-12-04, resume at step 5): no new FEEDBACK, no open gate; analyze 0 issues (333 s at 798 MHz), 441 tests passed, 1 skipped (as before).
+- Steps 1–4 (earlier checkpoints, D058): `test/game/pacing_test.dart` (200 runs, cross-checked with the real `EventPlayer`, asserts the targets); waits about halved (line clear 468 → 268 ms, Gem Burst 750 → 416, depth 3+ 1,258 → 694, Prism Piece usable 1,140 → 680; waiting per run 9.2 → 5.1 s); CHAIN ×N callout; P4 scenes and strips recaptured, §9 table all ≥ 4 (P4.md S24b). The callout and the PRISM ×4 text were made cheaper after the web chain bench went over budget; the chain is back in budget on mains power (8/752, 11/826, p95 ~10 ms).
+- Step 5 ⚠️ (D059): host on battery (Kernel-Power 105 at 10:54, 96%, 798/1,896 MHz): storm web re-bench, emulator storm bench and seeded P4 play-test not run; first action of the next start. P4.7 stays open.
+- Step 6: P4.md (S24b frame-cost and step 5/6 sections), P4_playtest.md (§3 S24b retry, §5 freeze values), release web build rebuilt (`cd tool; npm run serve`).
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -134,7 +118,7 @@ S24: step 1 ✅ · step 2 ✅ · step 3 ⚠️ · step 4 ✅ · step 5 ⚠️ ·
 - [x] P4.5 Re-run `tool/simulate.dart` (built in P1.10) with the rules as they now stand, including any …
 - [x] P4.6 Scenes `prism_clear_t150`, `gem_burst_t200`, `combo_streak5`, plus motion strips for each. Run …
 - [ ] P4.7 Profile a 3-depth chain and confirm the §4.9 budget.
-- [ ] P4.8 Pacing pass from the GATE-S24 feedback (S24b, D057): cut the waits before the next drop to about half, plus a "CHAIN ×N" …
+- [x] P4.8 Pacing pass from the GATE-S24 feedback (S24b, D057): cut the waits before the next drop to about half, plus a "CHAIN ×N" …
 ### Phase 5 — Audio
 - [ ] P5.1 `tool/audio/synth.mjs` generates every SFX from the §5 list, plus the 2 ambient loops.
 - [ ] P5.2 `AudioService`: pooled SFX, pentatonic streak note mapping, music low-pass in the danger state, …
@@ -207,3 +191,4 @@ S24: step 1 ✅ · step 2 ✅ · step 3 ⚠️ · step 4 ✅ · step 5 ⚠️ ·
 | 2026-11-27 | S22 — P4.3 | Steps 1–7 ✅. Streak cue on the game clock, StreakDisplay, combo badge (punch, crack-and-fall), rim gold 20→100% with glow, `rim_fire.frag` clockwise ember fire at 4+, 600 ms cooling, sky warmth (16% max); 7 scenes + 3 strips + levels montage reviewed, all ≥ 4 (3 iterations); 14 new tests (432). Auto decision D053. No new USER_ACTIONS items. Next: S23. |
 | 2026-11-27 | S23 — P4.5 | Steps 1–7 ✅. Committed the finished S22 first. Re-ran the 10,000-game sims (identical to S06b: 7/8 targets, Gems 22), histogram, Daily medal thresholds 10,100/18,000/28,200/41,400 (current config), 6-set sweep with color on/off, new `tool/sim_rank.dart`, ranked candidates: c4 (harder tier table) for S24, c1 as fallback; Gem gap is structural (one per ~3.7 placements). No GameConfig change. Auto decision D054. No new USER_ACTIONS items. Next: S24. |
 | 2026-11-28 | S24 — P4.6 P4.7 | Steps 1, 2, 4, 6, 7 ✅; steps 3, 5 ⚠️ (laptop on battery, CPU throttled: emulator ~1 fps). Tier table c4 applied and confirmed (7/8 targets), Daily medals from the run, hashes re-recorded; P4 scenes + strips recaptured (all ≥ 4); reference set byte-identical; storm_bench (chain + Prism + fire) and seeded P4 play-test built, device runs deferred to mains power; Phase 4 report. Auto decisions D055–D056. USER_ACTIONS: GATE-S24 opened. Stopped at the gate. |
+| 2026-12-04 | S24b — P4.8 (+ S24 steps 3/5 retry) | Steps 1–4, 6 ✅; step 5 ⚠️ (host on battery again, 798 MHz). Pacing test + D058 pacing (waits about halved, all four targets met), CHAIN ×N callout, cheaper callout and PRISM text (web chain back in budget on mains power: 8/752, p95 10 ms; storm 74/756, p95 21 ms, re-bench pending), P4 scenes and strips recaptured (all ≥ 4), P4.md and P4_playtest.md updated, release web build. Auto decisions D058–D059. No new USER_ACTIONS items. Next: S25 (retry S24b step 5 first, on mains power). |
