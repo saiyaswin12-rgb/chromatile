@@ -1,8 +1,8 @@
 # Progress
-**Current session:** S26 — Ambient music & loudness   **Phase:** P5   **Status:** not started (S25 ✅)
-**Next action:** Start S26. At the start ritual, check power first (`Get-CimInstance Win32_Battery` → BatteryStatus 2, CPU near 1,896 MHz): on mains, run the open debt below (S24b step 5) before S26 work; on battery, go straight to S26. Debt procedure, one heavy job at a time: (1) `flutter build web --profile --no-web-resources-cdn` (`build/web` holds a release build now), then `cd tool; node screenshots/bench_web.mjs --scene storm_bench --last STORM_DISTORT_BENCH` ×2, `--t 1` (no fire), `--t 2` (no Prism), and `--scene chain_bench --last DISTORT_BENCH` ×1 as a check. Last mains-power numbers (2026-11-28): chain 8/752 and 11/826 slow frames, raster p95 10.1/10.4 ms (in budget); storm 74/756, p95 21.0 ms (S24 pacing: 55–68/~900, 16.7–17.6 ms). The PRISM ×4 under-stroke change made since then is unmeasured. If the storm is still over the S24 level, the next candidates are the combo badge number's two blurred shadows (22 px when hot) and the COMBO label's blur. Wave spacing 80 → 100 ms would break `pacing_test` (chain 3+ median 694 vs 700). (2) Emulator storm bench (`flutter build apk --profile --dart-define=SCENE=storm_bench` with the emulator off, APK into `build/s24b/`). (3) Seeded P4 play-test (`-t integration_test/playtest_p4_test.dart`, APK into `build/s24b/`; the seeds are still valid). Write the results into `docs/reports/P4_playtest.md` §2–3 and P4.md, and tick P4.7 if the budget holds. The temporary A/B worktree `D:devchromatile_ab` is outside the project: the user decides whether to remove it (`git worktree remove --force D:devchromatile_ab`).
+**Current session:** S27 — AudioService & wiring   **Phase:** P5   **Status:** not started (S26 ✅)
+**Next action:** Start S27 (ends at GATE-S27). At the start ritual, check power first (`Get-CimInstance Win32_Battery` → BatteryStatus 2, CPU near 1,896 MHz): on mains, run the open debt below (S24b step 5) before S27 work; on battery, go straight to S27. Debt procedure, one heavy job at a time: (1) `flutter build web --profile --no-web-resources-cdn` (`build/web` holds a release build now), then `cd tool; node screenshots/bench_web.mjs --scene storm_bench --last STORM_DISTORT_BENCH` ×2, `--t 1` (no fire), `--t 2` (no Prism), and `--scene chain_bench --last DISTORT_BENCH` ×1 as a check. Last mains-power numbers (2026-11-28): chain 8/752 and 11/826 slow frames, raster p95 10.1/10.4 ms (in budget); storm 74/756, p95 21.0 ms (S24 pacing: 55–68/~900, 16.7–17.6 ms). The PRISM ×4 under-stroke change made since then is unmeasured. If the storm is still over the S24 level, the next candidates are the combo badge number's two blurred shadows (22 px when hot) and the COMBO label's blur. Wave spacing 80 → 100 ms would break `pacing_test` (chain 3+ median 694 vs 700). (2) Emulator storm bench (`flutter build apk --profile --dart-define=SCENE=storm_bench` with the emulator off, APK into `build/s24b/`). (3) Seeded P4 play-test (`-t integration_test/playtest_p4_test.dart`, APK into `build/s24b/`; the seeds are still valid). Write the results into `docs/reports/P4_playtest.md` §2–3 and P4.md, and tick P4.7 if the budget holds. The temporary A/B worktree `D:devchromatile_ab` is outside the project: the user decides whether to remove it (`git worktree remove --force D:devchromatile_ab`).
 **Deferred steps (⏸ waiting on USER_ACTIONS):** none
-**Partial steps (⚠️, retry at the next start):** none in the current phase. **Debt:** S24b step 5 = S24 step 3 (storm frame profile, web + emulator) and S24 step 5 (device play-test), P4.7 open: host on battery at 798 MHz on 2026-11-28 (D056), 2026-12-04 10:54 (D059) and again at the S25 start (2026-12-04 11:17, BatteryStatus 1, 90%, 798/1,896 MHz); run it at the first start on mains power
+**Partial steps (⚠️, retry at the next start):** none in the current phase. **Debt:** S24b step 5 = S24 step 3 (storm frame profile, web + emulator) and S24 step 5 (device play-test), P4.7 open: host on battery at 798 MHz on 2026-11-28 (D056), 2026-12-04 10:54 (D059), again at the S25 start (2026-12-04 11:17, BatteryStatus 1, 90%, 798/1,896 MHz) and at the S26 start (11:32, BatteryStatus 1, 85%, 798/1,896 MHz); run it at the first start on mains power
 **Blocked tests (skipped after the cap):** none
 **Open human gate:** none (GATE-S24 passed 2026-11-28, D057)
 
@@ -34,7 +34,7 @@
 - ⚠️ S24 — Phase 4 review, tuning, performance, automated play-test (P4.6 P4.7) 🚦 GATE-S24
 - ⚠️ S24b — GATE-S24 feedback: pacing pass & chain callout (P4.8, + S24 steps 3 and 5 retry)
 - ✅ S25 — Synth engine & SFX set (P5.1 (SFX))
-- [ ] S26 — Ambient music & loudness (P5.1 (music) P5.4)
+- ✅ S26 — Ambient music & loudness (P5.1 (music) P5.4)
 - [ ] S27 — AudioService & wiring (P5.2 P5.3) 🚦 GATE-S27
 - [ ] S28 — Navigation, Prism Wipe transition, modals (P6.1)
 - [ ] S29 — Home screen (P6.2)
@@ -65,14 +65,13 @@
 - [ ] S54 — Final regression & soft-launch plan (P11.5 P11.6)
 
 ## Last session handoff
-S25: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 6 ✅ · step 7 ✅
-- Start ritual (2026-12-04 11:17): no new FEEDBACK, no open gate; analyze 0 issues, 441 tests passed, 1 skipped. Host on battery again (BatteryStatus 1, 90%, 798/1,896 MHz): S24b step 5 logged as debt per D059 (P4.7 open), S25 went ahead.
-- Step 1: `tool/audio/synth.mjs` (dependency-free Node): additive partial banks, FM pair, polyBLEP oscillators, ADSR/percussive envelopes, seeded white/pink noise, RBJ filters with sweeps, FFT convolution reverb over a generated darkening tail, seeded-dither WAV writer; `--only`, `--check`, `--spectro`; `npm run synth` (D060).
-- Step 2: 19 recipes in `tool/audio/recipes/*.json` (variants for `place` and `chime`).
-- Steps 3–4: 20 §5 SFX files (`place` ×3) + 10 pentatonic combo chimes `chime_c5`…`chime_a6`; all render in ~15 s; `--check` byte-identical.
-- Step 5: `assets/audio/sfx/` (30 WAV, 3.8 MB, 44.1 kHz 16-bit mono, peak −1 dBFS); ASSETS_LICENSES.md "original, generated". Not yet in `pubspec.yaml` (S27, with the AudioService).
-- Step 6: `docs/reports/P5_sfx_list.md` (duration, peak, loudest-100 ms RMS, centroid, share > 8 kHz) and `docs/reports/P5_sfx_preview.html` (listen in a browser); spectrograms viewed; no clicks found. New `test/audio/sfx_assets_test.dart` (31 checks).
-- Step 7: committed. analyze 0 issues; 472 tests passed, 1 skipped.
+S26: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅
+- Start ritual (2026-12-04 11:32): no new FEEDBACK, no open gate; analyze 0 issues, 472 tests passed, 1 skipped. Host on battery (BatteryStatus 1, 85%, 798/1,896 MHz): S24b step 5 stays debt (P4.7 open), S26 went ahead.
+- Step 1: generative composer in `tool/audio/synth.mjs` (pad, bass, celesta phrases, marimba pulse, glass pings, stereo hall, fold-to-loop), recipes `tool/audio/music/music_menu.json` (70 BPM × 32 bars, 109.71 s) and `music_game.json` (80 BPM × 32 bars, 96.00 s) → `assets/audio/music/*.ogg` (Vorbis q5, bit-exact, 1.4 / 1.1 MB). Spectrograms viewed: a dip at every chord change found and fixed (overlapping chords); the HF streaks are saw harmonics 59 dB under the music (D061).
+- Step 2: `tool/audio/loudness.mjs` (BS.1770-4, true peak; matches ffmpeg `ebur128`); music −16.0 LUFS; SFX −12 LUFS momentary max, peak-safe −1 dBTP, ≤ 6 dB limiting, variant families share one level (chimes −13.7, place −23.5; 14/30 at −12, the rest peak-bound).
+- Step 3: seam check on the decoded files: length exact, wrap steps rank 50–57 %, coding error at the wrap −7.4 / −4.0 dB under its p99; quiet-wrap search; seam excerpts + spectrograms in `build/audio/seam/` viewed (no line at the wrap).
+- Step 4: `docs/reports/P5_loudness.md` (every file's LUFS and peaks, seam results); `P5_sfx_list.md` and `P5_sfx_preview.html` (now with the loops) regenerated. Tests: `sfx_assets_test.dart` asserts the loudness rule, new `music_assets_test.dart`; `--check` byte-identical.
+- Step 5: committed. Files are registered in `pubspec.yaml` in S27 with the AudioService.
 ## Task checklist
 ### Phase 0 — Environment, Project & Memory Files
 - [x] P0.1 Check the tools: `flutter doctor -v`, Android SDK and emulator, JDK 17, Node ≥ 18, git. …
@@ -123,10 +122,10 @@ S25: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 - [ ] P4.7 Profile a 3-depth chain and confirm the §4.9 budget.
 - [x] P4.8 Pacing pass from the GATE-S24 feedback (S24b, D057): cut the waits before the next drop to about half, plus a "CHAIN ×N" …
 ### Phase 5 — Audio
-- [ ] P5.1 `tool/audio/synth.mjs` generates every SFX from the §5 list, plus the 2 ambient loops. (SFX done in S25; loops in S26)
+- [x] P5.1 `tool/audio/synth.mjs` generates every SFX from the §5 list, plus the 2 ambient loops. (SFX done in S25; loops in S26)
 - [ ] P5.2 `AudioService`: pooled SFX, pentatonic streak note mapping, music low-pass in the danger state, …
 - [ ] P5.3 Wire every game event to its sound.
-- [ ] P5.4 Loudness normalization report; licenses logged.
+- [x] P5.4 Loudness normalization report; licenses logged.
 ### Phase 6 — App Shell: Home, Menus, Save, Tutorial
 - [ ] P6.1 Navigation with the Prism Wipe transition, and modals with backdrop blur.
 - [ ] P6.2 Home screen: glass block logo, attract-mode bot game behind a blur, buttons, dock, daily chest …
@@ -196,3 +195,4 @@ S25: step 1 ✅ · step 2 ✅ · step 3 ✅ · step 4 ✅ · step 5 ✅ · step 
 | 2026-11-28 | S24 — P4.6 P4.7 | Steps 1, 2, 4, 6, 7 ✅; steps 3, 5 ⚠️ (laptop on battery, CPU throttled: emulator ~1 fps). Tier table c4 applied and confirmed (7/8 targets), Daily medals from the run, hashes re-recorded; P4 scenes + strips recaptured (all ≥ 4); reference set byte-identical; storm_bench (chain + Prism + fire) and seeded P4 play-test built, device runs deferred to mains power; Phase 4 report. Auto decisions D055–D056. USER_ACTIONS: GATE-S24 opened. Stopped at the gate. |
 | 2026-12-04 | S24b — P4.8 (+ S24 steps 3/5 retry) | Steps 1–4, 6 ✅; step 5 ⚠️ (host on battery again, 798 MHz). Pacing test + D058 pacing (waits about halved, all four targets met), CHAIN ×N callout, cheaper callout and PRISM text (web chain back in budget on mains power: 8/752, p95 10 ms; storm 74/756, p95 21 ms, re-bench pending), P4 scenes and strips recaptured (all ≥ 4), P4.md and P4_playtest.md updated, release web build. Auto decisions D058–D059. No new USER_ACTIONS items. Next: S25 (retry S24b step 5 first, on mains power). |
 | 2026-12-04 | S25 — P5.1 (SFX) | Steps 1–7 ✅. Host on battery at the start: S24b step 5 logged as debt (D059, P4.7 open). Node synth (additive/FM/noise/filters/convolution reverb, seeded, `--check` byte-identical), 19 JSON recipes, 20 §5 SFX + 10 pentatonic chimes (C5–A6) in `assets/audio/sfx/`, SFX list report + HTML preview, spectrograms checked, asset guard test (472 tests). Auto decision D060. No new USER_ACTIONS items. Next: S26. |
+| 2026-12-04 | S26 — P5.1 (music) P5.4 | Steps 1–5 ✅ (analyze 0 issues, 477 tests passed, 1 skipped). Host on battery at the start: S24b step 5 stays debt (P4.7 open). Generative ambient composer (pad, celesta, marimba, glass, stereo hall), 2 sample-periodic loops folded at a quiet wrap, OGG Vorbis q5 bit-exact (menu 109.7 s, game 96 s); BS.1770 meter matching ffmpeg; music −16.0 LUFS, SFX −12 LUFS momentary max peak-safe with ≤ 6 dB limiting and shared family levels; seam checks pass on the decoded files; P5_loudness.md; audio tests (music OGG length, SFX loudness rule). Auto decision D061. No new USER_ACTIONS items. Next: S27. |

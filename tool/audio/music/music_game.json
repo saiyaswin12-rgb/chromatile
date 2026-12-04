@@ -1,0 +1,27 @@
+{
+  "name": "music_game",
+  "description": "In-game loop: a calmer bed under play (Fmaj9 · Em7 · Am9 · Cadd9 · Fmaj9 · Dm9 · Em7 · G9sus4, 2 bars each), a soft low marimba pulse, sparse low celesta (below the combo chimes, C5–A6), long hall",
+  "seed": 2602,
+  "bpm": 80,
+  "beatsPerBar": 4,
+  "bars": 32,
+  "chordBars": 2,
+  "arc": 0.35,
+  "progression": [
+    { "name": "Fmaj9",  "bass": "F2", "pad": ["C3", "E3", "A3", "C4", "G4"] },
+    { "name": "Em7",    "bass": "E2", "pad": ["B2", "E3", "G3", "B3", "D4"] },
+    { "name": "Am9",    "bass": "A2", "pad": ["C3", "E3", "G3", "B3", "E4"] },
+    { "name": "Cadd9",  "bass": "C2", "pad": ["C3", "E3", "G3", "D4", "G4"] },
+    { "name": "Fmaj9",  "bass": "F2", "pad": ["A2", "E3", "A3", "C4", "E4"] },
+    { "name": "Dm9",    "bass": "D2", "pad": ["C3", "F3", "A3", "E4", "A4"] },
+    { "name": "Em7",    "bass": "E2", "pad": ["B2", "D3", "G3", "B3", "E4"] },
+    { "name": "G9sus4", "bass": "G2", "pad": ["F3", "A3", "C4", "D4", "G4"] }
+  ],
+  "pad": { "amp": 0.15, "voices": 4, "detune": 8, "saw": 0.18, "width": 0.8, "attack": 1.8, "release": 2.6, "breath": 0.14, "cutoff": 1000, "cutoffMod": 0.25, "send": 0.5 },
+  "bass": { "amp": 0.045, "octave": 0.35, "attack": 1.0, "release": 2.0, "send": 0.2 },
+  "marimba": { "lo": "C3", "hi": "A4", "grid": 0.5, "playOn": 0.75, "playOff": 0.35, "amp": 0.16, "t60": 0.75, "a": 0.004, "strike": 0.02, "bright": 0.9, "lowpass": 2600, "pan": 0.35, "jitterMs": 8, "send": 0.45 },
+  "celesta": { "lo": "G3", "hi": "D5", "phraseBars": 2, "grid": 1, "play": 0.6, "repeat": 0.5, "notesMin": 2, "notesMax": 4,
+    "amp": 0.22, "t60": 1.7, "a": 0.004, "strike": 0.02, "bright": 0.8, "lowpass": 6000, "pan": 0.4, "jitterMs": 10, "send": 0.65 },
+  "reverb": { "mix": 0.36, "t60": 3.0, "predelay": 0.024, "bright": 6000, "dark": 1100 },
+  "filters": [{ "type": "lowpass", "freq": 9000, "q": 0.6 }]
+}

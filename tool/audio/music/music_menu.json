@@ -1,0 +1,27 @@
+{
+  "name": "music_menu",
+  "description": "Menu loop: a slow, warm pad in C (Cmaj9 · Em7 · Am9 · Fmaj9 · Cadd9/G · Dm9 · Fmaj9 · G9sus4), celesta phrases that come and go, rare glass pings, a long dark hall",
+  "seed": 2601,
+  "bpm": 70,
+  "beatsPerBar": 4,
+  "bars": 32,
+  "chordBars": 4,
+  "arc": 0.45,
+  "progression": [
+    { "name": "Cmaj9",   "bass": "C2", "pad": ["C3", "E3", "G3", "B3", "D4"] },
+    { "name": "Em7",     "bass": "E2", "pad": ["B2", "E3", "G3", "D4", "A4"] },
+    { "name": "Am9",     "bass": "A2", "pad": ["C3", "E3", "G3", "B3", "E4"] },
+    { "name": "Fmaj9",   "bass": "F2", "pad": ["C3", "E3", "A3", "C4", "G4"] },
+    { "name": "Cadd9/G", "bass": "G2", "pad": ["C3", "E3", "G3", "D4", "G4"] },
+    { "name": "Dm9",     "bass": "D2", "pad": ["C3", "F3", "A3", "E4", "A4"] },
+    { "name": "Fmaj9",   "bass": "F2", "pad": ["A2", "E3", "G3", "C4", "E4"] },
+    { "name": "G9sus4",  "bass": "G2", "pad": ["F3", "A3", "C4", "D4", "G4"] }
+  ],
+  "pad": { "amp": 0.16, "voices": 4, "detune": 9, "saw": 0.22, "width": 0.8, "attack": 2.6, "release": 3.2, "breath": 0.18, "cutoff": 1150, "cutoffMod": 0.3, "send": 0.55 },
+  "bass": { "amp": 0.045, "octave": 0.35, "attack": 1.4, "release": 2.6, "send": 0.25 },
+  "celesta": { "lo": "C4", "hi": "E6", "phraseBars": 2, "grid": 0.5, "play": 0.8, "repeat": 0.5, "notesMin": 2, "notesMax": 5,
+    "amp": 0.3, "t60": 1.9, "a": 0.004, "strike": 0.025, "bright": 0.85, "lowpass": 7000, "pan": 0.45, "jitterMs": 12, "send": 0.7 },
+  "glass": { "lo": "C6", "hi": "E7", "perBar": 0.28, "amp": 0.07, "t60": 1.6, "detune": 0.5, "bright": 0.7, "lowpass": 8000, "send": 0.9 },
+  "reverb": { "mix": 0.42, "t60": 3.4, "predelay": 0.028, "bright": 6500, "dark": 1200 },
+  "filters": [{ "type": "lowpass", "freq": 10000, "q": 0.6 }]
+}
