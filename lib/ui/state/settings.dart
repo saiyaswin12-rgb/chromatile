@@ -8,6 +8,8 @@ final class Settings {
   const Settings({
     this.sound = true,
     this.music = true,
+    this.sfxVolume = 1,
+    this.musicVolume = 1,
     this.haptics = true,
     this.glyphs = false,
     this.reduceMotion = false,
@@ -18,6 +20,10 @@ final class Settings {
 
   final bool sound;
   final bool music;
+
+  /// §5: separate SFX and music volume sliders (0–1; the UI is S30).
+  final double sfxVolume;
+  final double musicVolume;
   final bool haptics;
 
   /// Colorblind glyphs on the blocks.
@@ -30,6 +36,8 @@ final class Settings {
   Settings copyWith({
     bool? sound,
     bool? music,
+    double? sfxVolume,
+    double? musicVolume,
     bool? haptics,
     bool? glyphs,
     bool? reduceMotion,
@@ -37,6 +45,8 @@ final class Settings {
   }) => Settings(
     sound: sound ?? this.sound,
     music: music ?? this.music,
+    sfxVolume: sfxVolume ?? this.sfxVolume,
+    musicVolume: musicVolume ?? this.musicVolume,
     haptics: haptics ?? this.haptics,
     glyphs: glyphs ?? this.glyphs,
     reduceMotion: reduceMotion ?? this.reduceMotion,
@@ -48,14 +58,24 @@ final class Settings {
       other is Settings &&
       other.sound == sound &&
       other.music == music &&
+      other.sfxVolume == sfxVolume &&
+      other.musicVolume == musicVolume &&
       other.haptics == haptics &&
       other.glyphs == glyphs &&
       other.reduceMotion == reduceMotion &&
       other.leftHanded == leftHanded;
 
   @override
-  int get hashCode =>
-      Object.hash(sound, music, haptics, glyphs, reduceMotion, leftHanded);
+  int get hashCode => Object.hash(
+    sound,
+    music,
+    sfxVolume,
+    musicVolume,
+    haptics,
+    glyphs,
+    reduceMotion,
+    leftHanded,
+  );
 }
 
 /// Holds [Settings]; `update` replaces them.

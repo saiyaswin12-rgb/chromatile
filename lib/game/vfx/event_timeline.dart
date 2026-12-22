@@ -7,6 +7,7 @@ import '../../core/engine/resolution_result.dart';
 import '../../core/model/board_state.dart';
 import '../../core/model/cell.dart';
 import '../../core/model/chroma_color.dart';
+import '../../services/audio_service.dart';
 import '../../services/haptics_service.dart';
 import '../../theme/motion.dart';
 import '../../theme/skins/block_skin.dart';
@@ -247,6 +248,17 @@ final class HapticCue {
   final HapticKind kind;
 }
 
+/// A sound at [start] (§5, P5.3; the mapping is [SoundMap]).
+@immutable
+final class SoundCue {
+  const SoundCue(this.start, this.call);
+  final Duration start;
+  final SfxCall call;
+
+  @override
+  String toString() => 'SoundCue(${start.inMilliseconds} ms, $call)';
+}
+
 /// The size class of a floating score text (§4.5: "bigger events use
 /// bigger text, 3 sizes").
 enum ScoreTextSize { small, medium, large }
@@ -481,6 +493,7 @@ final class EventTimeline {
     this.beams = const [],
     this.shakes = const [],
     this.haptics = const [],
+    this.sounds = const [],
     this.deals = const [],
     this.texts = const [],
     this.oddCells = const [],
@@ -967,12 +980,44 @@ final class EventTimeline {
       extend(t.start + Motion.floatFade);
     }
 
+    // §5 sounds (S27, P5.3): one cue per moment, following [SoundMap].
+    final gameOverAt = result.isGameOver
+        ? (clearEnd > land ? clearEnd : land)
+        : null;
+    final sounds = <SoundCue>[
+      SoundCue(land, SoundMap.place(p.placementId)),
+      if (recolor != null) SoundCue(recolor.start, SoundMap.recolor),
+      for (final pop in {for (final f in fusions) f.popStart})
+        SoundCue(pop, const SfxCall(Sfx.fuse)),
+      if (lines > 0)
+        for (final call in SoundMap.lineClear(
+          lines: lines,
+          prism: prismLines.isNotEmpty,
+          streak:
+              streak?.to ??
+              result.eventsOf<StreakChanged>().firstOrNull?.to ??
+              1,
+        ))
+          SoundCue(resolve, call),
+      for (final b in waveFirst.values)
+        SoundCue(b.start, SoundMap.burstWave(b.depth)),
+      if (meter != null)
+        for (final s in meter.sparks)
+          SoundCue(s.arrive, const SfxCall(Sfx.meter)),
+      for (final a in arrivals)
+        SoundCue(a.start, const SfxCall(Sfx.prismArrive)),
+      for (final pr in pristines)
+        SoundCue(pr.start, const SfxCall(Sfx.pristine)),
+      if (gameOverAt != null) SoundCue(gameOverAt, const SfxCall(Sfx.gameOver)),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+
     return EventTimeline(
       squashes: squashes,
       clears: clears,
       beams: beams,
       shakes: shakes,
       haptics: haptics..sort((a, b) => a.start.compareTo(b.start)),
+      sounds: sounds,
       deals: deals,
       texts: texts,
       oddCells: oddCells,
@@ -1009,6 +1054,7 @@ final class EventTimeline {
   factory EventTimeline.newBest({Duration start = Motion.drop}) =>
       EventTimeline(
         newBest: [NewBestCue(start)],
+        sounds: [SoundCue(start, const SfxCall(Sfx.newBest))],
         end: start + NewBestCue.length,
       );
 
@@ -1060,6 +1106,9 @@ final class EventTimeline {
   final List<BeamCue> beams;
   final List<ShakeCue> shakes;
   final List<HapticCue> haptics;
+
+  /// The move's sounds, in start order (S27).
+  final List<SoundCue> sounds;
   final List<DealCue> deals;
   final List<ScoreTextCue> texts;
   final List<OddCellCue> oddCells;
@@ -1105,4 +1154,66 @@ final class EventTimeline {
 
   /// When everything (including the last shard) is over.
   final Duration end;
+}
+
+/// Which sound each game moment plays (BUILD_PLAN §5, P5.3; S27, D062).
+///
+/// [soundsOf] is the table per [GameEvent] type (an exhaustive switch, so a
+/// new event type doesn't compile until it has a row); [EventTimeline.build]
+/// places the sounds on the move's clock with the effects they belong to.
+/// Drag sounds (`pickup`, `invalid`) come from the `DragController` hooks,
+/// UI sounds from the kit's buttons.
+abstract final class SoundMap {
+  /// The sounds [event] plays (an empty list says so on purpose).
+  static List<Sfx> soundsOf(GameEvent event) => switch (event) {
+    // §4.1: the soft glass tap as the piece lands (3 variations).
+    Placed() => const [Sfx.place],
+    // The Prism Piece's recolor wave: the glass gliss, softly.
+    Recolored() => const [Sfx.prism],
+    Fused() => const [Sfx.fuse],
+    // §5: the clear's chime (or the Prism gliss) plus the streak's note.
+    LinesCleared(:final lines) => [
+      if (lines.any((l) => l.isPrism))
+        Sfx.prism
+      else
+        Sfx.clearFor(lines.length),
+      Sfx.chime,
+    ],
+    // §4.3: one per chain wave, pitched up 2 semitones per wave.
+    GemBurst() => const [Sfx.burst],
+    // The clear's sounds carry the points; no sound of its own.
+    Scored() => const [],
+    // The streak is heard as the clear's rising note; a break is silent
+    // (§4.4: "subtle, not punishing").
+    StreakChanged() => const [],
+    // A ping per spark reaching its facet.
+    MeterChanged(:final from, :final to, :final filled) =>
+      to > from || filled ? const [Sfx.meter] : const [],
+    // The Prism Piece arriving in the tray; a plain deal is silent.
+    Dealt(:final pieces) =>
+      pieces.any((p) => p.isPrism) ? const [Sfx.prismArrive] : const [],
+    GameOver() => const [Sfx.gameOver],
+  };
+
+  /// The landing tap: one of 3 variations, by placement.
+  static SfxCall place(int placementId) =>
+      SfxCall(Sfx.place, variant: placementId % Sfx.place.variants);
+
+  /// The recolor wave's gliss, under a Prism Clear's.
+  static const SfxCall recolor = SfxCall(Sfx.prism, gain: 0.6);
+
+  /// A line clear: the size chime (`clear1`..`clear4`), or the Prism gliss
+  /// when a line is a Prism line, plus the streak's pentatonic note.
+  static List<SfxCall> lineClear({
+    required int lines,
+    required bool prism,
+    required int streak,
+  }) => [
+    SfxCall(prism ? Sfx.prism : Sfx.clearFor(lines)),
+    SfxCall(Sfx.chime, variant: PentatonicScale.noteFor(streak)),
+  ];
+
+  /// Chain wave [depth]'s burst, pitched 2 semitones per wave.
+  static SfxCall burstWave(int depth) =>
+      SfxCall(Sfx.burst, variant: Sfx.burstVariantFor(depth));
 }

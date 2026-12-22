@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/engine/game_state.dart';
 import '../../game/chromatile_game.dart';
+import 'audio_state.dart';
 
 /// The seed of the session's first run. Scenes and tests override it.
 final gameSeedProvider = Provider<int>(
@@ -51,6 +52,7 @@ final chromatileGameProvider = Provider<ChromatileGame>(
     seed: ref.watch(gameSeedProvider),
     best: ref.read(bestScoreProvider),
     initial: ref.watch(gameInitialStateProvider),
+    audio: ref.read(audioServiceProvider),
   ),
   // Scopes (scenes, tests) may override the seed and start state.
   dependencies: [gameSeedProvider, gameInitialStateProvider],

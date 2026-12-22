@@ -21,7 +21,11 @@ every file in memory and compares the bytes. Listen: open `docs/reports/P5_sfx_p
 | `clear4.wav` | `clear4.json` | 2.40 | -1.8 | -10.6 | 1457 | 0.2% | Four or more lines: a deep glass bell, a five-note pentatonic strum and a long rising shimmer |
 | `prism.wav` | `prism.json` | 1.88 | -2.2 | -12.2 | 2150 | 0.7% | Prism line (one color): a shimmering upward glass gliss over two octaves into a ringing C |
 | `fuse.wav` | `fuse.json` | 1.34 | -1.3 | -9.6 | 1601 | 0.1% | Gem Fusion: a resonant crystal "shing": beating crystal partials, an FM glint and a short air sizzle |
-| `burst.wav` | `burst.json` | 3.40 | -1.3 | -10.6 | 587 | 0.5% | Gem Burst: a deep glass bell and a low thump, then a shatter of glass shards (S27 pitches it up 2 semitones per chain wave) |
+| `burst.wav` | `burst.json` | 3.40 | -1.3 | -10.6 | 587 | 0.5% | Gem Burst: a deep glass bell and a low thump, then a shatter of glass shards (chain wave k plays the variant 2·(k−1) semitones up, S27) |
+| `burst_up2.wav` | `burst.json` | 3.39 | -1.3 | -10.4 | 599 | 0.5% | Gem Burst, chain wave 2: pitched up 2 semitones (§4.3) |
+| `burst_up4.wav` | `burst.json` | 3.42 | -1.3 | -10.5 | 598 | 0.4% | Gem Burst, chain wave 3: up 4 semitones |
+| `burst_up6.wav` | `burst.json` | 3.53 | -1.3 | -10.8 | 682 | 0.5% | Gem Burst, chain wave 4: up 6 semitones |
+| `burst_up8.wav` | `burst.json` | 3.43 | -1.3 | -10.6 | 688 | 0.5% | Gem Burst, chain wave 5 and deeper: up 8 semitones |
 | `meter.wav` | `meter.json` | 0.82 | -1.3 | -9.6 | 2104 | 0.5% | A spark reaches the Prism Meter: two quick bright glass ticks, G6 then C7 |
 | `prismArrive.wav` | `prismArrive.json` | 2.32 | -1.3 | -10.0 | 1558 | 0.4% | The Prism Piece arrives: a rising swirl of sparks into a ringing C add9 crystal chord |
 | `pristine.wav` | `pristine.json` | 3.23 | -2.8 | -12.7 | 1376 | 0.1% | Pristine (board emptied): a warm swelling pad, a celesta run up three octaves, a glass bell and a long shimmer |
@@ -41,4 +45,4 @@ every file in memory and compares the bytes. Listen: open `docs/reports/P5_sfx_p
 | `chime_g6.wav` | `chime.json` | 1.50 | -1.3 | -10.6 | 2209 | 0.1% | Combo note: a glass chime in C major pentatonic (§5 musical combo; streak level n plays the n-th note) |
 | `chime_a6.wav` | `chime.json` | 1.36 | -1.3 | -11.2 | 2617 | 0.1% | Combo note: a glass chime in C major pentatonic (§5 musical combo; streak level n plays the n-th note) |
 
-30 files, 3.68 MB in total.
+34 files, 4.84 MB in total.

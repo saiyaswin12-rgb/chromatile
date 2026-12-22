@@ -61,4 +61,5 @@ double momentaryMaxLufs(Float64List x, int sr) {
   return -0.691 + 10 * math.log(math.max(best, 1e-30)) / math.ln10;
 }
 
-double dbfs(double linear) => 20 * math.log(math.max(linear, 1e-12)) / math.ln10;
+double dbfs(double linear) =>
+    20 * math.log(math.max(linear, 1e-12)) / math.ln10;

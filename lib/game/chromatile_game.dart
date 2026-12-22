@@ -12,6 +12,7 @@ import '../core/engine/run_stats.dart';
 import '../core/model/board_state.dart';
 import '../core/model/tray.dart';
 import '../debug/scene_harness.dart';
+import '../services/audio_service.dart';
 import '../services/haptics_service.dart';
 import '../theme/motion.dart';
 import '../theme/skins/candy_glass.dart';
@@ -50,8 +51,10 @@ class ChromatileGame extends FlameGame {
     int best = 0,
     GameState? initial,
     HapticsService? haptics,
+    AudioService? audio,
   }) : engine = engine ?? GameEngine(),
        haptics = haptics ?? HapticsService(),
+       audio = audio ?? AudioService.silent(),
        particles = ParticleSystem(seed: seed),
        _seed = seed {
     _state = initial ?? this.engine.newGame(seed: seed, best: best);
@@ -61,8 +64,12 @@ class ChromatileGame extends FlameGame {
     _updateDanger();
     if (_state.isOver) gameOver.start(_state.board);
     drag
-      ..onPickup = (() => this.haptics.play(HapticKind.selection))
+      ..onPickup = _onPickup
+      ..onInvalidDrop = (() => this.audio.playSfx(Sfx.invalid))
       ..isDropLocked = (() => player.isLocked);
+    // §4.5: the music filters down in the danger state (S27).
+    danger.addListener(() => this.audio.danger = danger.value);
+    this.audio.danger = danger.value;
     player.onStreak = (cue) => streak.change(cue.to);
   }
 
@@ -74,6 +81,17 @@ class ChromatileGame extends FlameGame {
   /// §4.8 haptics; the screen sets `enabled` from Settings.
   final HapticsService haptics;
 
+  /// §5 sounds (S27): the moves' sounds play from their timelines, the
+  /// drag's here.
+  final AudioService audio;
+
+  void _onPickup() {
+    haptics.play(HapticKind.selection);
+    audio
+      ..userGesture()
+      ..playSfx(Sfx.pickup);
+  }
+
   /// The one pooled particle system (§4.9).
   final ParticleSystem particles;
 
@@ -82,6 +100,7 @@ class ChromatileGame extends FlameGame {
     particles: particles,
     layout: () => _layout,
     haptics: haptics,
+    audio: audio,
   );
 
   /// The streak's rim light, ember fire, sky warmth and combo badge

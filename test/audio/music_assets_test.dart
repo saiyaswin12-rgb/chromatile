@@ -12,6 +12,9 @@ import 'package:test/test.dart';
 
 const List<String> loops = ['music_menu', 'music_game'];
 
+/// Low-passed twins (§4.5 danger state, S27): file name → the loop it shadows.
+const Map<String, String> twins = {'music_game_lp': 'music_game'};
+
 class _Ogg {
   _Ogg(this.channels, this.rate, this.lastGranule, this.serials);
   final int channels;
@@ -25,8 +28,11 @@ _Ogg _parse(Uint8List bytes) {
   var off = 0, channels = 0, rate = 0, last = -1;
   final serials = <int>{};
   while (off + 27 <= bytes.length) {
-    expect(String.fromCharCodes(bytes.sublist(off, off + 4)), 'OggS',
-        reason: 'page at $off');
+    expect(
+      String.fromCharCodes(bytes.sublist(off, off + 4)),
+      'OggS',
+      reason: 'page at $off',
+    );
     final granule = b.getInt64(off + 6, Endian.little);
     serials.add(b.getUint32(off + 14, Endian.little));
     final segs = bytes[off + 26];
@@ -50,7 +56,7 @@ _Ogg _parse(Uint8List bytes) {
 }
 
 void main() {
-  for (final name in loops) {
+  for (final name in [...loops, ...twins.keys]) {
     test('$name.ogg is a stereo 44.1 kHz Vorbis loop of whole bars', () {
       final file = File('assets/audio/music/$name.ogg');
       expect(file.existsSync(), isTrue, reason: 'missing ${file.path}');
@@ -62,8 +68,8 @@ void main() {
       expect(ogg.serials.length, 1, reason: 'one logical stream');
 
       final recipe = jsonDecode(
-              File('tool/audio/music/$name.json').readAsStringSync())
-          as Map<String, dynamic>;
+        File('tool/audio/music/${twins[name] ?? name}.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
       final bpm = recipe['bpm'] as num;
       final bars = recipe['bars'] as num;
       final beatsPerBar = (recipe['beatsPerBar'] ?? 4) as num;
@@ -75,12 +81,14 @@ void main() {
     });
   }
 
-  test('exactly the two §5 loops ship', () {
+  test('exactly the two §5 loops (and the danger twin) ship', () {
     final files = Directory('assets/audio/music')
         .listSync()
         .whereType<File>()
         .map((f) => f.uri.pathSegments.last)
         .toSet();
-    expect(files, {for (final l in loops) '$l.ogg'});
+    expect(files, {
+      for (final l in [...loops, ...twins.keys]) '$l.ogg',
+    });
   });
 }

@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'debug/scene_harness.dart';
+import 'services/audio_service.dart';
+import 'services/audioplayers_backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,5 +18,13 @@ Future<void> main() async {
   } on Object catch (e) {
     debugPrint('SharedPreferences unavailable: $e');
   }
-  runApp(ChromatileApp.fromEnvironment(prefs: prefs));
+  // §5 audio (S27): preloads in the background; sounds asked for before
+  // their file is ready are skipped.
+  // Scenes stay silent (captures, benches), except the Sound Board.
+  final scene = SceneRequest.resolve();
+  final audible =
+      scene == null || SceneHarness.audibleScenes.contains(scene.id);
+  final audio = audible ? AudioService(AudioplayersBackend()) : null;
+  if (audio != null) unawaited(audio.init());
+  runApp(ChromatileApp(scene: scene, prefs: prefs, audio: audio));
 }

@@ -1,9 +1,11 @@
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../services/audio_service.dart';
 import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import 'audio_scope.dart';
 
 /// Primary (gold) or secondary (glass).
 enum GlassButtonStyle { primary, secondary }
@@ -21,6 +23,7 @@ class GlassButton extends StatefulWidget {
     this.height = 52,
     this.expand = false,
     this.debugPressed = false,
+    this.sound = Sfx.uiTap,
     super.key,
   });
 
@@ -40,6 +43,10 @@ class GlassButton extends StatefulWidget {
   /// Scenes only: draw the pressed state.
   final bool debugPressed;
 
+  /// The §5 UI sound of a tap: `uiTap`, `uiBack` for back/close buttons,
+  /// or null for none (S27).
+  final Sfx? sound;
+
   @override
   State<GlassButton> createState() => _GlassButtonState();
 }
@@ -52,6 +59,12 @@ class _GlassButtonState extends State<GlassButton>
   );
 
   bool get _enabled => widget.onTap != null;
+
+  void _tap() {
+    final sound = widget.sound;
+    if (sound != null) AudioScope.play(context, sound);
+    widget.onTap?.call();
+  }
 
   void _down() {
     if (!_enabled) return;
@@ -100,7 +113,7 @@ class _GlassButtonState extends State<GlassButton>
         onPointerCancel: (_) => _up(),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
+          onTap: _enabled ? _tap : null,
           child: Opacity(
             opacity: _enabled ? 1 : 0.42,
             child: AnimatedBuilder(

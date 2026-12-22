@@ -278,4 +278,20 @@ abstract final class Motion {
 
   /// §6.3 Home logo light sweep interval.
   static const Duration logoSweep = Duration(seconds: 5);
+
+  // ── §5 Audio fades (S27, D062; not spec values) ─────────────────────────
+  /// Menu ↔ game music crossfade.
+  static const Duration musicCrossfade = Duration(milliseconds: 1500);
+
+  /// §4.5 danger state: the game loop crossfades into its low-passed twin
+  /// (and back).
+  static const Duration musicFilter = Duration(milliseconds: 800);
+
+  /// Ducking (ads), settings changes and returning from the background.
+  static const Duration musicDuck = Duration(milliseconds: 300);
+
+  /// The music dips under a big moment (Prism Clear, Gem Burst, …) over
+  /// [musicDipAttack] and recovers over [musicDipRecover].
+  static const Duration musicDipAttack = Duration(milliseconds: 80);
+  static const Duration musicDipRecover = Duration(milliseconds: 1400);
 }

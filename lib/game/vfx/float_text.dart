@@ -275,10 +275,7 @@ abstract final class FloatText {
   static double chainSize(int depth) =>
       math.min(36, 24 + 4.0 * math.max(0, depth - 2));
 
-  static final Map<
-    String,
-    (TextPainter, TextPainter, TextPainter, TextPainter)
-  >
+  static final Map<String, (TextPainter, TextPainter, TextPainter, TextPainter)>
   _chainCache = {};
 
   /// Paints "CHAIN ×N" (S24b) [t] seconds after its start, centered at

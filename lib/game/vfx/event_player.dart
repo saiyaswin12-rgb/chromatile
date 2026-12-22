@@ -6,6 +6,7 @@ import 'package:flutter/animation.dart' show Curves;
 import '../../core/model/board_state.dart';
 import '../../core/model/cell.dart';
 import '../../core/model/chroma_color.dart';
+import '../../services/audio_service.dart';
 import '../../services/haptics_service.dart';
 import '../../theme/motion.dart';
 import '../../theme/skins/block_skin.dart';
@@ -36,7 +37,9 @@ final class EventPlayer {
     required this.particles,
     required this.layout,
     HapticsService? haptics,
-  }) : haptics = haptics ?? HapticsService();
+    AudioService? audio,
+  }) : haptics = haptics ?? HapticsService(),
+       audio = audio ?? AudioService.silent();
 
   final ParticleSystem particles;
 
@@ -44,6 +47,9 @@ final class EventPlayer {
   final GameScreenLayout? Function() layout;
 
   final HapticsService haptics;
+
+  /// Plays the timelines' sounds (§5, S27).
+  final AudioService audio;
 
   /// The freeze-frame clock (§4.3): while it runs, the timelines stand
   /// still and the particles keep flying.
@@ -166,6 +172,9 @@ final class EventPlayer {
     final l = layout();
     for (final h in p.timeline.haptics) {
       if (due(h.start)) haptics.play(h.kind);
+    }
+    for (final c in p.timeline.sounds) {
+      if (due(c.start)) audio.play(c.call);
     }
     final streak = p.timeline.streak;
     if (streak != null && due(streak.start)) onStreak?.call(streak);

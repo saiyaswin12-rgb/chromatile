@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/model/chroma_color.dart';
+import '../../services/audio_service.dart';
 import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
+import 'audio_scope.dart';
 import 'gem_knob.dart';
 
 /// A glass toggle (BUILD_PLAN §6.1): a recessed glass track with a gem
@@ -34,7 +36,12 @@ class GlassToggle extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? () => onChanged!(!value) : null,
+        onTap: enabled
+            ? () {
+                AudioScope.play(context, Sfx.uiTap);
+                onChanged!(!value);
+              }
+            : null,
         child: Opacity(
           opacity: enabled ? 1 : 0.42,
           child: SizedBox(

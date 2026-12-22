@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../game/chromatile_game.dart';
 import '../../game/game_layout.dart';
+import '../../services/audio_service.dart';
 import '../../services/haptics_service.dart';
 import '../../theme/tokens.dart';
 import '../hud/game_hud.dart';
@@ -41,6 +42,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       onHide: _cancelDrag,
       onPause: _cancelDrag,
     );
+    // §5: the game loop plays under the game (S28 moves it to the router).
+    ref.read(chromatileGameProvider).audio.playMusic(MusicTrack.game);
   }
 
   @override

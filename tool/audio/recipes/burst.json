@@ -1,6 +1,6 @@
 {
   "name": "burst",
-  "description": "Gem Burst: a deep glass bell and a low thump, then a shatter of glass shards (S27 pitches it up 2 semitones per chain wave)",
+  "description": "Gem Burst: a deep glass bell and a low thump, then a shatter of glass shards (chain wave k plays the variant 2·(k−1) semitones up, S27)",
   "seed": 701,
   "layers": [
     { "type": "partials", "preset": "bell", "freq": "C4", "t60": 2.2, "a": 0.003, "detune": 0.6, "strike": 0.35, "amp": 1 },
@@ -10,5 +10,12 @@
     { "type": "noise", "color": "white", "env": { "a": 0.001, "t60": 0.35 }, "amp": 0.22,
       "filter": [{ "type": "highpass", "freq": 2800 }, { "type": "lowpass", "freq": 10000, "freqEnd": 4000, "sweep": 0.3 }] }
   ],
-  "reverb": { "mix": 0.32, "t60": 2.0, "predelay": 0.016 }
+  "reverb": { "mix": 0.32, "t60": 2.0, "predelay": 0.016 },
+  "variants": [
+    { "name": "burst", "pitch": 0 },
+    { "name": "burst_up2", "pitch": 2, "description": "Gem Burst, chain wave 2: pitched up 2 semitones (§4.3)" },
+    { "name": "burst_up4", "pitch": 4, "description": "Gem Burst, chain wave 3: up 4 semitones" },
+    { "name": "burst_up6", "pitch": 6, "description": "Gem Burst, chain wave 4: up 6 semitones" },
+    { "name": "burst_up8", "pitch": 8, "description": "Gem Burst, chain wave 5 and deeper: up 8 semitones" }
+  ]
 }

@@ -974,9 +974,13 @@ function wrapStepRank(x) {
  *  (d) the coding error (decoded − master), band-passed to 1–8 kHz where a click
  *      would be heard, has no more energy in the 5 ms windows at the wrap than
  *      the 99th percentile of its 5 ms windows over the loop: the encoder adds
- *      nothing at the wrap that it doesn't add everywhere.
+ *      nothing at the wrap that it doesn't add everywhere. With `absCeilingDb`
+ *      (the low-passed twin, S27) (d) also passes when that error's RMS at the
+ *      wrap is under the absolute ceiling: a 600 Hz low-passed loop has almost
+ *      no codec noise in 1–8 kHz to compare with, so the relative test alone
+ *      flags errors as faint as the main loop's accepted ones.
  */
-export function seamCheck(channels, loopSamples, master) {
+export function seamCheck(channels, loopSamples, master, { absCeilingDb } = {}) {
   const n = channels[0].length;
   const res = { length: n, expected: loopSamples, lengthOk: n === loopSamples, channels: [] };
   channels.forEach((x, c) => {
@@ -999,11 +1003,13 @@ export function seamCheck(channels, loopSamples, master) {
       const p99 = all[Math.floor(all.length * 0.99)];
       const atWrap = Math.max(winE(wrap - w), winE(wrap - Math.floor(w / 2)), winE(wrap));
       ch.errWrapVsP99Db = 10 * Math.log10(atWrap / p99);
+      ch.errWrapDbfs = 10 * Math.log10(atWrap / w);
+      ch.errOk = ch.errWrapVsP99Db <= 0 || (absCeilingDb !== undefined && ch.errWrapDbfs <= absCeilingDb);
     }
     res.channels.push(ch);
   });
   res.ok = res.lengthOk && res.channels.every((c) => c.decoded.rank <= 0.999
-    && (c.master === undefined || (c.master.rank <= 0.999 && c.errWrapVsP99Db <= 0)));
+    && (c.master === undefined || (c.master.rank <= 0.999 && c.errOk)));
   return res;
 }
 
@@ -1090,7 +1096,50 @@ function buildMusic(spec, { check = false } = {}) {
   const m = measure(best.decoded, SR);
   const lead = (loopSamples - best.off) / SR;
   console.log(`${spec.name.padEnd(12)} ${(loopSamples / SR).toFixed(2)} s  ${spec.bpm} BPM × ${spec.bars} bars  lead-in ${lead.toFixed(2)} s  I ${m.integrated.toFixed(1)} LUFS  TP ${m.truePeakDb.toFixed(1)} dBTP  seam ${best.seam.ok ? 'ok' : 'FAIL'}  notes ${JSON.stringify(notes)}  balance dB ${JSON.stringify(balance)}  (${Math.round(performance.now() - t0)} ms)`);
-  return { spec, m, seam: best.seam, loopSamples, notes, balance, lead, file: target, bytes: fs.statSync(target).size };
+  return { spec, m, seam: best.seam, loopSamples, notes, balance, lead, file: target, bytes: fs.statSync(target).size, master: best.master };
+}
+
+/**
+ * The danger-state version of a loop (§4.5 "the music filters down"; S27 step 3):
+ * the chosen master through `poles / 2` cascaded RBJ low-pass sections at `freq`,
+ * filtered circularly (two passes over the loop, the second kept) so the filter
+ * state at the wrap is the steady one and the file stays sample-periodic, then
+ * set to `lufs` and encoded like the loop. It starts on the same sample as the
+ * loop, so the AudioService can switch between the two at the same position
+ * (audioplayers has no live filter).
+ */
+/** The low-passed twin's absolute bound on the coding error at the wrap (1–8 kHz RMS over 5 ms). */
+const LP_WRAP_ERR_DBFS = -60;
+
+function buildLowpass(spec, row, { check = false } = {}) {
+  const t0 = performance.now();
+  const lp = spec.lowpass;
+  const n = row.loopSamples;
+  const filtered = row.master.map((ch) => {
+    const two = new Float64Array(2 * n);
+    two.set(ch, 0); two.set(ch, n);
+    for (let k = 0; k < (lp.poles ?? 4) / 2; k++) applyFilter(two, { type: 'lowpass', freq: lp.freq, q: lp.q ?? 0.707 });
+    return two.slice(n);
+  });
+  let gainDb = (lp.lufs ?? MUSIC_LUFS) - measure(filtered, SR).integrated;
+  const target = check ? path.join(MUSIC_BUILD, `${lp.name}.check.ogg`) : path.join(MUSIC_OUT, `${lp.name}.ogg`);
+  const wavFile = path.join(MUSIC_BUILD, `${lp.name}.master.wav`);
+  let master, decoded;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const g = 10 ** (gainDb / 20);
+    master = filtered.map((ch) => ch.map((v) => v * g));
+    fs.writeFileSync(wavFile, wavFloat(master));
+    encodeOgg(wavFile, target);
+    decoded = decode(target, { ch: 2, sr: SR }).channels;
+    const tp = 20 * Math.log10(truePeak(decoded));
+    if (tp <= CEILING_DBTP) break;
+    gainDb -= tp - CEILING_DBTP + 0.1;
+  }
+  const seam = seamCheck(decoded, n, master, { absCeilingDb: LP_WRAP_ERR_DBFS });
+  const m = measure(decoded, SR);
+  console.log(`${lp.name.padEnd(12)} low-pass ${lp.freq} Hz ${lp.poles ?? 4}-pole  I ${m.integrated.toFixed(1)} LUFS  TP ${m.truePeakDb.toFixed(1)} dBTP  seam ${seam.ok ? 'ok' : 'FAIL'}  (${Math.round(performance.now() - t0)} ms)`);
+  const lpSpec = { name: lp.name, bpm: spec.bpm, bars: spec.bars, description: lp.description };
+  return { spec: lpSpec, m, seam, loopSamples: n, lead: row.lead, file: target, bytes: fs.statSync(target).size };
 }
 
 /** A 6 s excerpt across the wrap (last 3 s + first 3 s of the decoded loop) and its spectrogram. */
@@ -1166,20 +1215,25 @@ function main() {
   const musicRows = [];
   for (const spec of doMusic ? loadMusic() : []) {
     if (only && !only.includes(spec.name)) continue;
-    const row = buildMusic(spec, { check });
-    if (!row.seam.ok) mismatches += check ? 1 : 0;
-    if (check) {
-      const disk = path.join(MUSIC_OUT, `${spec.name}.ogg`);
-      const a = fs.existsSync(disk) ? createHash('sha256').update(fs.readFileSync(disk)).digest('hex') : 'missing';
-      const b = createHash('sha256').update(fs.readFileSync(row.file)).digest('hex');
-      const ok = a === b;
-      if (!ok) mismatches++;
-      console.log(`${ok ? 'ok  ' : 'DIFF'} ${spec.name}.ogg ${b.slice(0, 12)}${ok ? '' : ` (disk ${a.slice(0, 12)})`}`);
-      fs.rmSync(row.file);
-      continue;
+    const loop = buildMusic(spec, { check });
+    const built = [loop, ...(spec.lowpass ? [buildLowpass(spec, loop, { check })] : [])];
+    for (const row of built) {
+      const name = row.spec.name;
+      if (!row.seam.ok) mismatches += check ? 1 : 0;
+      if (check) {
+        const disk = path.join(MUSIC_OUT, `${name}.ogg`);
+        const a = fs.existsSync(disk) ? createHash('sha256').update(fs.readFileSync(disk)).digest('hex') : 'missing';
+        const b = createHash('sha256').update(fs.readFileSync(row.file)).digest('hex');
+        const ok = a === b;
+        if (!ok) mismatches++;
+        console.log(`${ok ? 'ok  ' : 'DIFF'} ${name}.ogg ${b.slice(0, 12)}${ok ? '' : ` (disk ${a.slice(0, 12)})`}`);
+        fs.rmSync(row.file);
+        continue;
+      }
+      writeSeamExcerpt(name, row.file);
+      delete row.master;
+      musicRows.push(row);
     }
-    writeSeamExcerpt(spec.name, row.file);
-    musicRows.push(row);
   }
   if (check) {
     console.log(mismatches ? `${mismatches} file(s) differ from their recipe` : 'all files match their recipes');
@@ -1255,7 +1309,7 @@ function writeLoudnessReport(rows, musicRows) {
     const pct = (v) => `${(v * 100).toFixed(1)} %`;
     const mr = Math.max(...c.map((x) => x.master.rank)), dr = Math.max(...c.map((x) => x.decoded.rank));
     const err = Math.max(...c.map((x) => x.errWrapVsP99Db));
-    lines.push(`| \`${spec.name}.ogg\` | ${(loopSamples / SR).toFixed(2)} s (${loopSamples.toLocaleString('en-US')} samples) | ${spec.bpm} BPM × ${spec.bars} | ${f1(m.integrated)} | ${f1(m.momentaryMax)} | ${f1(m.samplePeakDb)} | ${f1(m.truePeakDb)} | ${(bytes / 1024).toFixed(0)} KB | ${seam.ok ? '✅' : '❌'} wrap ${lead.toFixed(2)} s before bar 1; length ${seam.lengthOk ? 'exact' : `wrong (${seam.length})`}; wrap step rank: master ${pct(mr)}, decoded ${pct(dr)} (≤ 99.9 %); coding error at the wrap ${err >= 0 ? '+' : ''}${err.toFixed(1)} dB vs its p99 (≤ 0) |`);
+    lines.push(`| \`${spec.name}.ogg\` | ${(loopSamples / SR).toFixed(2)} s (${loopSamples.toLocaleString('en-US')} samples) | ${spec.bpm} BPM × ${spec.bars} | ${f1(m.integrated)} | ${f1(m.momentaryMax)} | ${f1(m.samplePeakDb)} | ${f1(m.truePeakDb)} | ${(bytes / 1024).toFixed(0)} KB | ${seam.ok ? '✅' : '❌'} wrap ${lead.toFixed(2)} s before bar 1; length ${seam.lengthOk ? 'exact' : `wrong (${seam.length})`}; wrap step rank: master ${pct(mr)}, decoded ${pct(dr)} (≤ 99.9 %); coding error at the wrap ${err >= 0 ? '+' : ''}${err.toFixed(1)} dB vs its p99 (≤ 0)${err > 0 ? `, ${Math.max(...c.map((x) => x.errWrapDbfs)).toFixed(1)} dBFS RMS (≤ ${LP_WRAP_ERR_DBFS}, low-passed twin)` : ''} |`);
   }
   lines.push('', '**Loop seam (S26 step 3).** The composer renders each loop with its tails (pad releases, the 3 s hall)',
     'past the end and folds them back onto the start, so the master is sample-periodic: the end crossfades into the',

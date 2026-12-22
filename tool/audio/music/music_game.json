@@ -23,5 +23,7 @@
   "celesta": { "lo": "G3", "hi": "D5", "phraseBars": 2, "grid": 1, "play": 0.6, "repeat": 0.5, "notesMin": 2, "notesMax": 4,
     "amp": 0.22, "t60": 1.7, "a": 0.004, "strike": 0.02, "bright": 0.8, "lowpass": 6000, "pan": 0.4, "jitterMs": 10, "send": 0.65 },
   "reverb": { "mix": 0.36, "t60": 3.0, "predelay": 0.024, "bright": 6000, "dark": 1100 },
-  "filters": [{ "type": "lowpass", "freq": 9000, "q": 0.6 }]
+  "filters": [{ "type": "lowpass", "freq": 9000, "q": 0.6 }],
+  "lowpass": { "name": "music_game_lp", "freq": 600, "poles": 4, "q": 0.707, "lufs": -19,
+    "description": "Danger-state version of music_game (§4.5: the music filters down): the same loop, sample-aligned, through a 4-pole low-pass at 600 Hz, 3 LU quieter; the AudioService crossfades to it at the same position (S27)" }
 }
