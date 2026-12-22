@@ -6,6 +6,7 @@ import 'package:flutter/animation.dart' show Curves;
 import '../../core/model/board_state.dart';
 import '../../core/model/cell.dart';
 import '../../core/model/chroma_color.dart';
+import '../../services/audio/audio_service.dart';
 import '../../services/haptics_service.dart';
 import '../../theme/motion.dart';
 import '../../theme/skins/block_skin.dart';
@@ -15,6 +16,7 @@ import '../../theme/tokens.dart';
 import '../board/board_layout.dart';
 import '../game_layout.dart';
 import '../meter/prism_meter_renderer.dart';
+import '../sound_map.dart';
 import 'beams.dart';
 import 'event_timeline.dart';
 import 'float_text.dart';
@@ -36,7 +38,9 @@ final class EventPlayer {
     required this.particles,
     required this.layout,
     HapticsService? haptics,
-  }) : haptics = haptics ?? HapticsService();
+    AudioService? audio,
+  }) : haptics = haptics ?? HapticsService(),
+       audio = audio ?? AudioService.silent();
 
   final ParticleSystem particles;
 
@@ -44,6 +48,7 @@ final class EventPlayer {
   final GameScreenLayout? Function() layout;
 
   final HapticsService haptics;
+  final AudioService audio;
 
   /// The freeze-frame clock (§4.3): while it runs, the timelines stand
   /// still and the particles keep flying.
@@ -58,8 +63,9 @@ final class EventPlayer {
   /// Timelines still running.
   int get active => _active.length;
 
-  /// Starts [timeline] now.
-  void play(EventTimeline timeline) => _active.add(_Playing(timeline));
+  /// Starts [timeline] now, with its [sounds].
+  void play(EventTimeline timeline, {List<SoundCue> sounds = const []}) =>
+      _active.add(_Playing(timeline, sounds));
 
   /// Stops everything (restart).
   void clear() {
@@ -102,7 +108,7 @@ final class EventPlayer {
       left -= step;
     }
     _triggerHitstops();
-    _active.removeWhere((p) => p.t > p.timeline.end);
+    _active.removeWhere((p) => p.t > p.end);
     _emitDust(dt);
     particles.update(dt);
     return game / 1e6;
@@ -166,6 +172,9 @@ final class EventPlayer {
     final l = layout();
     for (final h in p.timeline.haptics) {
       if (due(h.start)) haptics.play(h.kind);
+    }
+    for (final s in p.sounds) {
+      if (due(s.start)) audio.play(s.sfx, variant: s.variant, gain: s.gain);
     }
     final streak = p.timeline.streak;
     if (streak != null && due(streak.start)) onStreak?.call(streak);
@@ -956,8 +965,16 @@ final class EventPlayer {
 }
 
 final class _Playing {
-  _Playing(this.timeline);
+  _Playing(this.timeline, this.sounds)
+    : end = sounds.fold(
+        timeline.end,
+        (end, s) => s.start > end ? s.start : end,
+      );
   final EventTimeline timeline;
+  final List<SoundCue> sounds;
+
+  /// The timeline is over and every sound has started.
+  final Duration end;
   Duration t = Duration.zero;
   int hitstopsFired = 0;
 

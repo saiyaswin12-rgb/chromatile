@@ -2,6 +2,7 @@
   "name": "music_game",
   "description": "In-game loop: a calmer bed under play (Fmaj9 · Em7 · Am9 · Cadd9 · Fmaj9 · Dm9 · Em7 · G9sus4, 2 bars each), a soft low marimba pulse, sparse low celesta (below the combo chimes, C5–A6), long hall",
   "seed": 2602,
+  "low": { "name": "music_game_low", "lowpass": 420, "description": "The game loop low-passed (420 Hz, 24 dB/octave) for the danger state; sample-aligned with music_game" },
   "bpm": 80,
   "beatsPerBar": 4,
   "bars": 32,

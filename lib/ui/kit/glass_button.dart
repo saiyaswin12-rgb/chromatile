@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import 'ui_feedback.dart';
 
 /// Primary (gold) or secondary (glass).
 enum GlassButtonStyle { primary, secondary }
@@ -20,6 +21,7 @@ class GlassButton extends StatefulWidget {
     this.icon,
     this.height = 52,
     this.expand = false,
+    this.action = UiAction.tap,
     this.debugPressed = false,
     super.key,
   });
@@ -37,6 +39,9 @@ class GlassButton extends StatefulWidget {
   /// Fill the available width instead of hugging the label.
   final bool expand;
 
+  /// Its sound ([UiFeedback]).
+  final UiAction action;
+
   /// Scenes only: draw the pressed state.
   final bool debugPressed;
 
@@ -52,6 +57,11 @@ class _GlassButtonState extends State<GlassButton>
   );
 
   bool get _enabled => widget.onTap != null;
+
+  void _tap() {
+    UiFeedback.of(context, widget.action);
+    widget.onTap?.call();
+  }
 
   void _down() {
     if (!_enabled) return;
@@ -100,7 +110,7 @@ class _GlassButtonState extends State<GlassButton>
         onPointerCancel: (_) => _up(),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
+          onTap: _enabled ? _tap : null,
           child: Opacity(
             opacity: _enabled ? 1 : 0.42,
             child: AnimatedBuilder(

@@ -10,7 +10,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 
-const List<String> loops = ['music_menu', 'music_game'];
+const List<String> loops = ['music_menu', 'music_game', 'music_game_low'];
 
 class _Ogg {
   _Ogg(this.channels, this.rate, this.lastGranule, this.serials);
@@ -62,7 +62,7 @@ void main() {
       expect(ogg.serials.length, 1, reason: 'one logical stream');
 
       final recipe = jsonDecode(
-              File('tool/audio/music/$name.json').readAsStringSync())
+              File('tool/audio/music/${name.replaceAll('_low', '')}.json').readAsStringSync())
           as Map<String, dynamic>;
       final bpm = recipe['bpm'] as num;
       final bars = recipe['bars'] as num;
@@ -75,7 +75,8 @@ void main() {
     });
   }
 
-  test('exactly the two §5 loops ship', () {
+  // The low one is the danger-state twin of the game loop (S27, D062).
+  test('exactly the two §5 loops and the danger twin ship', () {
     final files = Directory('assets/audio/music')
         .listSync()
         .whereType<File>()

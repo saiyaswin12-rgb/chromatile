@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/engine/game_state.dart';
 import '../../game/chromatile_game.dart';
+import '../../services/audio/audio_service.dart';
 
 /// The seed of the session's first run. Scenes and tests override it.
 final gameSeedProvider = Provider<int>(
@@ -45,12 +46,19 @@ final bestScoreProvider = NotifierProvider<BestScoreNotifier, int>(
   BestScoreNotifier.new,
 );
 
+/// The game's sound. Silent unless the app provides the platform's service
+/// (`main`), so scenes and tests never play anything.
+final audioServiceProvider = Provider<AudioService>(
+  (ref) => AudioService.silent(),
+);
+
 /// The session's Flame game.
 final chromatileGameProvider = Provider<ChromatileGame>(
   (ref) => ChromatileGame(
     seed: ref.watch(gameSeedProvider),
     best: ref.read(bestScoreProvider),
     initial: ref.watch(gameInitialStateProvider),
+    audio: ref.watch(audioServiceProvider),
   ),
   // Scopes (scenes, tests) may override the seed and start state.
   dependencies: [gameSeedProvider, gameInitialStateProvider],

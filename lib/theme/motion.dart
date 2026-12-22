@@ -242,6 +242,14 @@ abstract final class Motion {
   /// Danger state pulse cycle.
   static const Duration dangerPulse = Duration(milliseconds: 1200);
 
+  /// §4.5, §5 music fades (not spec values, D062): between the menu and
+  /// game loops, into and out of the danger low-pass, and how long a big
+  /// sound holds the music down.
+  static const Duration musicCrossfade = Duration(milliseconds: 1400);
+  static const Duration dangerFilterIn = Duration(milliseconds: 900);
+  static const Duration dangerFilterOut = Duration(milliseconds: 1400);
+  static const Duration musicMomentDuck = Duration(milliseconds: 500);
+
   /// §6.4 Results: within this fraction below the best, say how close.
   static const double resultsCloseWithin = 0.15;
 

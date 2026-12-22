@@ -12,10 +12,11 @@ import 'package:test/test.dart';
 
 import 'loudness.dart';
 
-/// The §5 SFX list (`place` has 3 variations).
+/// The §5 SFX list (`place` has 3 variations, `burst` one file per chain wave).
 const List<String> sfxNames = [
   'pickup', 'place_1', 'place_2', 'place_3', 'invalid', //
-  'clear1', 'clear2', 'clear3', 'clear4', 'prism', 'fuse', 'burst', 'meter',
+  'clear1', 'clear2', 'clear3', 'clear4', 'prism', 'fuse', 'meter',
+  'burst', 'burst_2', 'burst_3', 'burst_4', 'burst_5',
   'prismArrive', 'pristine', 'newBest', 'gameOver', 'uiTap', 'uiBack',
   'purchase',
 ];
@@ -30,6 +31,7 @@ const List<String> chimeNames = [
 const Map<String, List<String>> families = {
   'place': ['place_1', 'place_2', 'place_3'],
   'chime': chimeNames,
+  'burst': ['burst', 'burst_2', 'burst_3', 'burst_4', 'burst_5'],
 };
 
 /// §5: −12 LUFS for SFX; −1 dBFS peak ceiling (the synth limits true peak to −1 dBTP).

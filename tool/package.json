@@ -7,7 +7,8 @@
   "scripts": {
     "capture": "node screenshots/capture.mjs",
     "serve": "node serve_web.mjs",
-    "synth": "node audio/synth.mjs"
+    "synth": "node audio/synth.mjs",
+    "mix": "node audio/mix.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.0"

@@ -1,14 +1,18 @@
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../debug/sound_board.dart';
 import '../../game/chromatile_game.dart';
 import '../../game/game_layout.dart';
+import '../../services/audio/audio_service.dart';
 import '../../services/haptics_service.dart';
 import '../../theme/tokens.dart';
 import '../hud/game_hud.dart';
 import '../hud/power_up_row.dart';
 import '../hud/results_card.dart';
+import '../kit/ui_feedback.dart';
 import '../state/game_session.dart';
 import '../state/settings.dart';
 
@@ -33,14 +37,32 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   void _cancelDrag() => ref.read(chromatileGameProvider).drag.cancel();
 
+  late final AudioService _audio = ref.read(audioServiceProvider);
+
+  // Debug builds only: the pause button opens the Sound Board until the
+  // pause menu and Settings exist (S30).
+  bool _soundBoard = false;
+
+  void _showSoundBoard(bool show) => setState(() => _soundBoard = show);
+
+  void _onAction(UiAction action) {
+    ref.read(chromatileGameProvider).haptics.play(HapticKind.selection);
+    _audio.play(action == UiAction.back ? Sfx.uiBack : Sfx.uiTap);
+  }
+
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onInactive: _cancelDrag,
-      onHide: _cancelDrag,
+      onHide: () {
+        _cancelDrag();
+        _audio.pause();
+      },
       onPause: _cancelDrag,
+      onShow: _audio.resume,
     );
+    _audio.playMusic(MusicTrack.game);
   }
 
   @override
@@ -65,7 +87,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       ..applyLayout(layout, media.devicePixelRatio)
       ..glyphs = settings.glyphs
       ..haptics.enabled = settings.haptics;
-    return ColoredBox(
+    _audio
+      ..sfxVolume = settings.sound ? settings.soundVolume : 0
+      ..musicVolume = settings.music ? settings.musicVolume : 0;
+    final screen = ColoredBox(
       color: Tokens.bgDeep,
       child: Stack(
         children: [
@@ -77,6 +102,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               best: best > state.best ? best : state.best,
               runBest: game.runBest,
               leftHanded: layout.leftHanded,
+              onPause: kDebugMode ? () => _showSoundBoard(true) : null,
             ),
           ),
           Positioned.fromRect(
@@ -86,7 +112,20 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           Positioned.fill(
             child: ResultsOverlay(game: game, layout: layout),
           ),
+          if (_soundBoard)
+            Positioned.fill(
+              child: SoundBoard(onClose: () => _showSoundBoard(false)),
+            ),
         ],
+      ),
+    );
+    return UiFeedback(
+      onAction: _onAction,
+      // Browsers only allow sound after a touch.
+      child: Listener(
+        onPointerDown: (_) => _audio.unlock(),
+        onPointerUp: (_) => _audio.unlock(),
+        child: screen,
       ),
     );
   }
@@ -146,10 +185,7 @@ class ResultsOverlay extends StatelessWidget {
                       shownScore: over.resultsScore(state.score),
                       runBest: game.runBest,
                       stats: game.stats,
-                      onReplay: () {
-                        game.haptics.play(HapticKind.selection);
-                        game.restart();
-                      },
+                      onReplay: game.restart,
                     ),
                   ),
                 ),

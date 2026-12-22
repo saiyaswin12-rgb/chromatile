@@ -53,8 +53,8 @@ final class DragController {
 
   final ChromatileGame game;
 
-  /// Hooks for the light pickup haptic, the `place` and `invalid` sounds
-  /// (haptics service in S16, audio in S27).
+  /// Hooks for the pickup haptic and sound and the `invalid` sound (the
+  /// `place` sound is part of the move's timeline).
   void Function()? onPickup;
   void Function(ResolutionResult result)? onPlaced;
   void Function()? onInvalidDrop;

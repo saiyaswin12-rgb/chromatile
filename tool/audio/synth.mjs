@@ -16,7 +16,7 @@
 // convolution reverb with a generated, darkening noise tail, and a WAV writer.
 
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -947,9 +947,9 @@ function wavFloat(channels) {
   return b;
 }
 
-/** OGG Vorbis q5 (§0.6) via ffmpeg, bit-exact (fixed stream serial, no version tags). */
-function encodeOgg(wavFile, oggFile) {
-  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', wavFile, '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '5',
+/** OGG Vorbis (q5, §0.6) via ffmpeg, bit-exact (fixed stream serial, no version tags). */
+function encodeOgg(wavFile, oggFile, quality = 5) {
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', wavFile, '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', String(quality),
     '-fflags', '+bitexact', '-flags:a', '+bitexact', oggFile]);
 }
 
@@ -999,6 +999,8 @@ export function seamCheck(channels, loopSamples, master) {
       const p99 = all[Math.floor(all.length * 0.99)];
       const atWrap = Math.max(winE(wrap - w), winE(wrap - Math.floor(w / 2)), winE(wrap));
       ch.errWrapVsP99Db = 10 * Math.log10(atWrap / p99);
+      ch.errWrapDb = 10 * Math.log10(atWrap / w);
+      ch.errP99Db = 10 * Math.log10(p99 / w);
     }
     res.channels.push(ch);
   });
@@ -1090,7 +1092,51 @@ function buildMusic(spec, { check = false } = {}) {
   const m = measure(best.decoded, SR);
   const lead = (loopSamples - best.off) / SR;
   console.log(`${spec.name.padEnd(12)} ${(loopSamples / SR).toFixed(2)} s  ${spec.bpm} BPM × ${spec.bars} bars  lead-in ${lead.toFixed(2)} s  I ${m.integrated.toFixed(1)} LUFS  TP ${m.truePeakDb.toFixed(1)} dBTP  seam ${best.seam.ok ? 'ok' : 'FAIL'}  notes ${JSON.stringify(notes)}  balance dB ${JSON.stringify(balance)}  (${Math.round(performance.now() - t0)} ms)`);
-  return { spec, m, seam: best.seam, loopSamples, notes, balance, lead, file: target, bytes: fs.statSync(target).size };
+  return { spec, m, seam: best.seam, loopSamples, notes, balance, lead, master: best.master, file: target, bytes: fs.statSync(target).size };
+}
+
+/**
+ * The danger-state twin of a loop (S27, §4.5 "the music filters down"): the
+ * finished master through a 24 dB/octave low-pass, encoded like the loop. The
+ * filter runs over the cycle twice and the second pass is kept, so the result is
+ * as periodic as the master and sample-aligned with it (the AudioService
+ * crossfades between the two at the same position). Not re-normalized: it is
+ * meant to sound like the same music behind a door.
+ *
+ * Its seam check is absolute: with almost no music above 1 kHz, "no worse than
+ * the file's own codec error up there" asks for silence. Instead the error at the
+ * wrap must stay 10 dB under what the full loop's codec error reaches anyway (its
+ * p99). Quality 8 gets there at a third of the full loop's size.
+ */
+function encodeLow(spec, full, file) {
+  const low = spec.low, n = full[0].length;
+  const master = full.map((x) => {
+    const two = new Float64Array(2 * n);
+    two.set(x, 0); two.set(x, n);
+    applyFilter(two, { type: 'lowpass', freq: low.lowpass, q: 0.5412 });
+    applyFilter(two, { type: 'lowpass', freq: low.lowpass, q: 1.3066 });
+    return two.slice(n);
+  });
+  const wavFile = path.join(MUSIC_BUILD, `${low.name}.master.wav`);
+  fs.writeFileSync(wavFile, wavFloat(master));
+  encodeOgg(wavFile, file, 8);
+  const decoded = decode(file, { ch: 2, sr: SR }).channels;
+  return { decoded, seam: seamCheck(decoded, n, master) };
+}
+
+function buildLow(row, { check = false } = {}) {
+  const low = row.spec.low;
+  const spec = { ...row.spec, ...low, low: undefined };
+  const n = row.loopSamples;
+  const file = check ? path.join(MUSIC_BUILD, `${low.name}.check.ogg`) : path.join(MUSIC_OUT, `${low.name}.ogg`);
+  const { decoded, seam } = encodeLow(row.spec, row.master, file);
+  const limit = Math.max(...row.seam.channels.map((c) => c.errP99Db)) - 10;
+  const wrapDb = Math.max(...seam.channels.map((c) => c.errWrapDb));
+  seam.twin = { wrapDb, limit };
+  seam.ok = seam.lengthOk && wrapDb <= limit && seam.channels.every((c) => c.decoded.rank <= 0.999 && c.master.rank <= 0.999);
+  const m = measure(decoded, SR);
+  console.log(`${low.name.padEnd(12)} low-pass ${low.lowpass} Hz  I ${m.integrated.toFixed(1)} LUFS  TP ${m.truePeakDb.toFixed(1)} dBTP  seam ${seam.ok ? 'ok' : 'FAIL'}`);
+  return { spec, m, seam, loopSamples: n, notes: row.notes, balance: row.balance, lead: row.lead, file, bytes: fs.statSync(file).size };
 }
 
 /** A 6 s excerpt across the wrap (last 3 s + first 3 s of the decoded loop) and its spectrogram. */
@@ -1121,8 +1167,34 @@ function loadRecipes() {
 const ORDER = ['pickup', 'place', 'invalid', 'clear1', 'clear2', 'clear3', 'clear4', 'prism', 'fuse', 'burst', 'meter',
   'prismArrive', 'pristine', 'newBest', 'gameOver', 'uiTap', 'uiBack', 'purchase', 'chime'];
 
+/**
+ * A full run (or --check) as parallel processes: the SFX and each loop are
+ * seeded separately, so the bytes don't depend on the order. Each part hands
+ * its report rows back through a JSON file in build/audio/.
+ */
+async function mainParallel(args) {
+  const self = fileURLToPath(import.meta.url);
+  const dir = path.join(root, 'build', 'audio');
+  fs.mkdirSync(dir, { recursive: true });
+  const parts = [['--sfx'], ...loadMusic().map((m) => ['--music', '--only', m.name])];
+  const out = await Promise.all(parts.map((p, i) => new Promise((resolve, reject) => {
+    const file = path.join(dir, `rows_${i}.json`);
+    fs.rmSync(file, { force: true });
+    const child = spawn(process.execPath, [self, ...args, ...p, '--rows', file], { stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', (code) => resolve({ code, file }));
+  })));
+  if (out.some((o) => o.code !== 0)) process.exit(1);
+  if (args.includes('--check')) return;
+  const got = out.map((o) => { const r = JSON.parse(fs.readFileSync(o.file, 'utf8')); fs.rmSync(o.file); return r; });
+  const rows = got.flatMap((r) => r.rows), musicRows = got.flatMap((r) => r.musicRows);
+  writeReport(rows, musicRows);
+  writeLoudnessReport(rows, musicRows);
+}
+
 function main() {
   const args = process.argv.slice(2);
+  if (!args.some((a) => ['--sfx', '--music', '--only'].includes(a))) return mainParallel(args);
   const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;
   const check = args.includes('--check');
   const spectro = args.includes('--spectro');
@@ -1166,28 +1238,34 @@ function main() {
   const musicRows = [];
   for (const spec of doMusic ? loadMusic() : []) {
     if (only && !only.includes(spec.name)) continue;
-    const row = buildMusic(spec, { check });
+    const built = buildMusic(spec, { check });
+    const all = spec.low ? [built, buildLow(built, { check })] : [built];
+    delete built.master;
+    for (const row of all) {
+    const name = row.spec.name;
     if (!row.seam.ok) mismatches += check ? 1 : 0;
     if (check) {
-      const disk = path.join(MUSIC_OUT, `${spec.name}.ogg`);
+      const disk = path.join(MUSIC_OUT, `${name}.ogg`);
       const a = fs.existsSync(disk) ? createHash('sha256').update(fs.readFileSync(disk)).digest('hex') : 'missing';
       const b = createHash('sha256').update(fs.readFileSync(row.file)).digest('hex');
       const ok = a === b;
       if (!ok) mismatches++;
-      console.log(`${ok ? 'ok  ' : 'DIFF'} ${spec.name}.ogg ${b.slice(0, 12)}${ok ? '' : ` (disk ${a.slice(0, 12)})`}`);
+      console.log(`${ok ? 'ok  ' : 'DIFF'} ${name}.ogg ${b.slice(0, 12)}${ok ? '' : ` (disk ${a.slice(0, 12)})`}`);
       fs.rmSync(row.file);
       continue;
     }
-    writeSeamExcerpt(spec.name, row.file);
+    writeSeamExcerpt(name, row.file);
     musicRows.push(row);
+    }
   }
   if (check) {
     console.log(mismatches ? `${mismatches} file(s) differ from their recipe` : 'all files match their recipes');
     process.exit(mismatches ? 1 : 0);
   }
-  if (!only && doSfx && doMusic) {
-    writeReport(rows, musicRows);
-    writeLoudnessReport(rows, musicRows);
+  const rowsFile = args.includes('--rows') ? args[args.indexOf('--rows') + 1] : null;
+  if (rowsFile) {
+    for (const r of rows) delete r.norm.samples;
+    fs.writeFileSync(rowsFile, JSON.stringify({ rows, musicRows }));
   }
 }
 
@@ -1255,7 +1333,7 @@ function writeLoudnessReport(rows, musicRows) {
     const pct = (v) => `${(v * 100).toFixed(1)} %`;
     const mr = Math.max(...c.map((x) => x.master.rank)), dr = Math.max(...c.map((x) => x.decoded.rank));
     const err = Math.max(...c.map((x) => x.errWrapVsP99Db));
-    lines.push(`| \`${spec.name}.ogg\` | ${(loopSamples / SR).toFixed(2)} s (${loopSamples.toLocaleString('en-US')} samples) | ${spec.bpm} BPM × ${spec.bars} | ${f1(m.integrated)} | ${f1(m.momentaryMax)} | ${f1(m.samplePeakDb)} | ${f1(m.truePeakDb)} | ${(bytes / 1024).toFixed(0)} KB | ${seam.ok ? '✅' : '❌'} wrap ${lead.toFixed(2)} s before bar 1; length ${seam.lengthOk ? 'exact' : `wrong (${seam.length})`}; wrap step rank: master ${pct(mr)}, decoded ${pct(dr)} (≤ 99.9 %); coding error at the wrap ${err >= 0 ? '+' : ''}${err.toFixed(1)} dB vs its p99 (≤ 0) |`);
+    lines.push(`| \`${spec.name}.ogg\` | ${(loopSamples / SR).toFixed(2)} s (${loopSamples.toLocaleString('en-US')} samples) | ${spec.bpm} BPM × ${spec.bars} | ${f1(m.integrated)} | ${f1(m.momentaryMax)} | ${f1(m.samplePeakDb)} | ${f1(m.truePeakDb)} | ${(bytes / 1024).toFixed(0)} KB | ${seam.ok ? '✅' : '❌'} wrap ${lead.toFixed(2)} s before bar 1; length ${seam.lengthOk ? 'exact' : `wrong (${seam.length})`}; wrap step rank: master ${pct(mr)}, decoded ${pct(dr)} (≤ 99.9 %); coding error at the wrap ${seam.twin ? `${seam.twin.wrapDb.toFixed(1)} dBFS (≤ ${seam.twin.limit.toFixed(1)})` : `${err >= 0 ? '+' : ''}${err.toFixed(1)} dB vs its p99 (≤ 0)`} |`);
   }
   lines.push('', '**Loop seam (S26 step 3).** The composer renders each loop with its tails (pad releases, the 3 s hall)',
     'past the end and folds them back onto the start, so the master is sample-periodic: the end crossfades into the',
@@ -1264,7 +1342,10 @@ function writeLoudnessReport(rows, musicRows) {
     'range, (d) the coding error in 1–8 kHz at the wrap is no larger than the 99th percentile of the codec\'s error',
     'elsewhere (lossy coding makes the two ends\' errors independent, so this is the meaningful bound; the error',
     'there is ~30 dB under the music). Seam excerpts (last 3 s + first 3 s) for listening and their spectrograms:',
-    '`build/audio/seam/<name>_seam.{wav,png}`. Whether a player loops without a gap is the AudioService\'s job (S27).');
+    '`build/audio/seam/<name>_seam.{wav,png}`. Whether a player loops without a gap is the AudioService\'s job (S27).',
+    '', '**Danger state (S27).** `music_game_low.ogg` is `music_game` through a 24 dB/octave low-pass at 420 Hz, cut at the',
+    'same sample and not re-normalized: the AudioService crossfades between the two. It has almost no sound above',
+    '1 kHz to compare the coding error with, so its limit there is absolute: 10 dB under the full loop\'s p99.');
   lines.push('', '## SFX', '', '| File | Duration (s) | Momentary max (LUFS) | Integrated (LUFS) | Sample peak (dBFS) | True peak (dBTP) | Limiter GR (dB) | Status |', '|---|---|---|---|---|---|---|---|');
   for (const { job, norm, file } of rows) {
     const { sr, channels } = readWav(file);
@@ -1273,7 +1354,7 @@ function writeLoudnessReport(rows, musicRows) {
   }
   const bound = rows.filter((r) => r.norm.bound);
   lines.push('', `${rows.length - bound.length} of ${rows.length} SFX at the target; ${bound.length} below it: peak-bound, or a variant held at its family's level${bound.length ? ` (${bound.map((r) => r.job.name).join(', ')})` : ''}.`,
-    'A **family level** is the level every variant of one recipe shares (the 3 `place` taps, the 10 combo chimes): the quietest',
+    'A **family level** is the level every variant of one recipe shares (the 3 `place` taps, the 10 combo chimes, the 5 `burst` chain waves): the quietest',
     'any of them reaches under the ceiling, so a random variation or the next note of the combo melody never jumps in loudness.',
     'Integrated loudness is "—" for sounds shorter than one 400 ms block. The relative mix of the sounds in play',
     '(per-event volumes, ducking the music under big events) is set in the AudioService (S27, P5.2).', '');

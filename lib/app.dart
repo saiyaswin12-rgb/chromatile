@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'debug/scene_harness.dart';
+import 'services/audio/audio_service.dart';
 import 'theme/tokens.dart';
 import 'theme/typography.dart';
 import 'ui/kit/app_scroll_behavior.dart';
@@ -17,7 +18,7 @@ import 'ui/state/game_session.dart';
 /// Otherwise the Classic [GameScreen] (S14). Home and navigation replace
 /// this direct start in S28/S29.
 class ChromatileApp extends StatelessWidget {
-  const ChromatileApp({super.key, this.scene, this.prefs});
+  const ChromatileApp({super.key, this.scene, this.prefs, this.audio});
 
   /// The scene to show; [ChromatileApp.fromEnvironment] reads it from the
   /// URL or the dart-defines.
@@ -27,9 +28,27 @@ class ChromatileApp extends StatelessWidget {
   /// captures don't depend on what was played before.
   final SharedPreferences? prefs;
 
+  /// The platform's sound. Null (tests) is silent, and so is every scene
+  /// but the Sound Board.
+  final AudioService? audio;
+
   /// The app with the scene requested by the environment, if any.
-  factory ChromatileApp.fromEnvironment({Key? key, SharedPreferences? prefs}) =>
-      ChromatileApp(key: key, scene: SceneRequest.resolve(), prefs: prefs);
+  factory ChromatileApp.fromEnvironment({
+    Key? key,
+    SharedPreferences? prefs,
+    AudioService? audio,
+  }) => ChromatileApp(
+    key: key,
+    scene: SceneRequest.resolve(),
+    prefs: prefs,
+    audio: audio,
+  );
+
+  /// Whether this start plays sound: the game, and the Sound Board scene.
+  static bool get hasSound {
+    final scene = SceneRequest.resolve();
+    return scene == null || scene.id == 'sound_board';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +58,8 @@ class ChromatileApp extends StatelessWidget {
       overrides: [
         if (request == null && store != null)
           sharedPreferencesProvider.overrideWithValue(store),
+        if (audio case final service?)
+          audioServiceProvider.overrideWithValue(service),
       ],
       child: WidgetsApp(
         title: 'Chromatile',

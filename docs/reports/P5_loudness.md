@@ -16,6 +16,7 @@ whose crest factor is too high for −12 LUFS under that ceiling gets at most 6 
 | File | Length | Tempo × bars | Integrated (LUFS) | Momentary max (LUFS) | Sample peak (dBFS) | True peak (dBTP) | Size | Loop seam |
 |---|---|---|---|---|---|---|---|---|
 | `music_game.ogg` | 96.00 s (4,233,600 samples) | 80 BPM × 32 | -16.0 | -10.8 | -2.1 | -2.1 | 1101 KB | ✅ wrap 0.32 s before bar 1; length exact; wrap step rank: master 70.9 %, decoded 50.1 % (≤ 99.9 %); coding error at the wrap -7.4 dB vs its p99 (≤ 0) |
+| `music_game_low.ogg` | 96.00 s (4,233,600 samples) | 80 BPM × 32 | -16.5 | -12.0 | -3.1 | -3.1 | 446 KB | ✅ wrap 0.32 s before bar 1; length exact; wrap step rank: master 38.6 %, decoded 33.5 % (≤ 99.9 %); coding error at the wrap -83.2 dBFS (≤ -69.9) |
 | `music_menu.ogg` | 109.71 s (4,838,400 samples) | 70 BPM × 32 | -16.0 | -10.2 | -1.9 | -1.8 | 1366 KB | ✅ wrap 3.40 s before bar 1; length exact; wrap step rank: master 37.8 %, decoded 57.5 % (≤ 99.9 %); coding error at the wrap -4.0 dB vs its p99 (≤ 0) |
 
 **Loop seam (S26 step 3).** The composer renders each loop with its tails (pad releases, the 3 s hall)
@@ -26,6 +27,10 @@ range, (d) the coding error in 1–8 kHz at the wrap is no larger than the 99th 
 elsewhere (lossy coding makes the two ends' errors independent, so this is the meaningful bound; the error
 there is ~30 dB under the music). Seam excerpts (last 3 s + first 3 s) for listening and their spectrograms:
 `build/audio/seam/<name>_seam.{wav,png}`. Whether a player loops without a gap is the AudioService's job (S27).
+
+**Danger state (S27).** `music_game_low.ogg` is `music_game` through a 24 dB/octave low-pass at 420 Hz, cut at the
+same sample and not re-normalized: the AudioService crossfades between the two. It has almost no sound above
+1 kHz to compare the coding error with, so its limit there is absolute: 10 dB under the full loop's p99.
 
 ## SFX
 
@@ -42,7 +47,11 @@ there is ~30 dB under the music). Seam excerpts (last 3 s + first 3 s) for liste
 | `clear4.wav` | 2.40 | -12.0 | -16.7 | -1.8 | -1.7 | 0.0 | at target |
 | `prism.wav` | 1.88 | -12.0 | -14.7 | -2.2 | -2.0 | 0.0 | at target |
 | `fuse.wav` | 1.34 | -13.1 | -18.3 | -1.3 | -1.2 | 6.0 | peak-bound (-1.1 LU) |
-| `burst.wav` | 3.40 | -13.9 | -19.1 | -1.3 | -1.2 | 6.0 | peak-bound (-1.9 LU) |
+| `burst.wav` | 3.40 | -13.9 | -19.1 | -1.3 | -1.2 | 6.0 | family level -13.9 |
+| `burst_2.wav` | 3.39 | -13.9 | -18.1 | -1.3 | -1.3 | 5.2 | family level -13.9 |
+| `burst_3.wav` | 3.42 | -13.9 | -18.0 | -1.3 | -1.2 | 3.8 | family level -13.9 |
+| `burst_4.wav` | 3.53 | -13.9 | -20.2 | -1.3 | -1.2 | 5.2 | family level -13.9 |
+| `burst_5.wav` | 3.43 | -13.9 | -19.8 | -1.3 | -1.2 | 3.7 | family level -13.9 |
 | `meter.wav` | 0.82 | -12.8 | -15.3 | -1.3 | -1.1 | 6.0 | peak-bound (-0.8 LU) |
 | `prismArrive.wav` | 2.32 | -12.0 | -15.2 | -1.3 | -1.2 | 2.7 | at target |
 | `pristine.wav` | 3.23 | -12.0 | -15.3 | -2.8 | -2.7 | 0.0 | at target |
@@ -62,8 +71,8 @@ there is ~30 dB under the music). Seam excerpts (last 3 s + first 3 s) for liste
 | `chime_g6.wav` | 1.50 | -13.7 | -20.4 | -1.3 | -1.2 | 1.3 | family level -13.7 |
 | `chime_a6.wav` | 1.36 | -13.7 | -19.5 | -1.3 | -1.1 | 0.0 | family level -13.7 |
 
-10 of 30 SFX at the target; 20 below it: peak-bound, or a variant held at its family's level (pickup, place_1, place_2, place_3, invalid, fuse, burst, meter, uiTap, uiBack, chime_c5, chime_d5, chime_e5, chime_g5, chime_a5, chime_c6, chime_d6, chime_e6, chime_g6, chime_a6).
-A **family level** is the level every variant of one recipe shares (the 3 `place` taps, the 10 combo chimes): the quietest
+10 of 34 SFX at the target; 24 below it: peak-bound, or a variant held at its family's level (pickup, place_1, place_2, place_3, invalid, fuse, burst, burst_2, burst_3, burst_4, burst_5, meter, uiTap, uiBack, chime_c5, chime_d5, chime_e5, chime_g5, chime_a5, chime_c6, chime_d6, chime_e6, chime_g6, chime_a6).
+A **family level** is the level every variant of one recipe shares (the 3 `place` taps, the 10 combo chimes, the 5 `burst` chain waves): the quietest
 any of them reaches under the ceiling, so a random variation or the next note of the combo melody never jumps in loudness.
 Integrated loudness is "—" for sounds shorter than one 400 ms block. The relative mix of the sounds in play
 (per-event volumes, ducking the music under big events) is set in the AudioService (S27, P5.2).

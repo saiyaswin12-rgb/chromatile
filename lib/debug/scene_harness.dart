@@ -10,6 +10,7 @@ import '../game/vfx/sky/sky_renderer.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import '../ui/kit/sky_background.dart';
+import 'sound_board.dart';
 import 'scene_ready.dart';
 import 'scenes/board_scenes.dart';
 import 'scenes/chain_bench.dart';
@@ -185,6 +186,7 @@ abstract final class SceneHarness {
       initial: streakBreakState,
       script: (game) => streakBreakScript(game, s.t),
     ),
+    'sound_board': (context, s) => const SoundBoard(),
     'play_bench': (context, s) => const PlayBenchScene(),
     'chain_bench': (context, s) => const ChainBenchScene(),
     'storm_bench': (context, s) =>

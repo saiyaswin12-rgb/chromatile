@@ -148,7 +148,8 @@ final class BurstCue {
   Duration get hitstop => Motion.burstHitstopFor(depth);
 
   /// The `burst` sfx pitch for this wave: +2 semitones per wave after the
-  /// first (§4.3; S27 plays it).
+  /// first (§4.3). The `burst` files are rendered at these pitches
+  /// (`Sfx.burstFor`, D062).
   int get pitchSemitones => Motion.chainPitchSemitones * (depth - 1);
 
   /// When everything of this burst is over (the ripple lasts longest).

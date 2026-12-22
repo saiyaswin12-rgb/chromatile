@@ -12,6 +12,7 @@ import '../core/engine/run_stats.dart';
 import '../core/model/board_state.dart';
 import '../core/model/tray.dart';
 import '../debug/scene_harness.dart';
+import '../services/audio/audio_service.dart';
 import '../services/haptics_service.dart';
 import '../theme/motion.dart';
 import '../theme/skins/candy_glass.dart';
@@ -24,6 +25,7 @@ import 'game_layout.dart';
 import 'game_over_sequence.dart';
 import 'meter/prism_meter_component.dart';
 import 'score_ticker.dart';
+import 'sound_map.dart';
 import 'streak/combo_badge.dart';
 import 'streak/streak_display.dart';
 import 'tray/tray_component.dart';
@@ -50,18 +52,25 @@ class ChromatileGame extends FlameGame {
     int best = 0,
     GameState? initial,
     HapticsService? haptics,
+    AudioService? audio,
   }) : engine = engine ?? GameEngine(),
        haptics = haptics ?? HapticsService(),
+       audio = audio ?? AudioService.silent(),
        particles = ParticleSystem(seed: seed),
        _seed = seed {
     _state = initial ?? this.engine.newGame(seed: seed, best: best);
     streak.jump(_state.streak);
     ticker = ScoreTicker(_state.score);
     _runBest = _state.best;
+    danger.addListener(() => this.audio.setDanger(danger.value));
     _updateDanger();
     if (_state.isOver) gameOver.start(_state.board);
     drag
-      ..onPickup = (() => this.haptics.play(HapticKind.selection))
+      ..onPickup = (() {
+        this.haptics.play(HapticKind.selection);
+        this.audio.play(Sfx.pickup);
+      })
+      ..onInvalidDrop = (() => this.audio.play(Sfx.invalid))
       ..isDropLocked = (() => player.isLocked);
     player.onStreak = (cue) => streak.change(cue.to);
   }
@@ -74,6 +83,9 @@ class ChromatileGame extends FlameGame {
   /// §4.8 haptics; the screen sets `enabled` from Settings.
   final HapticsService haptics;
 
+  /// §5 sounds and music; the screen sets the volumes from Settings.
+  final AudioService audio;
+
   /// The one pooled particle system (§4.9).
   final ParticleSystem particles;
 
@@ -82,6 +94,7 @@ class ChromatileGame extends FlameGame {
     particles: particles,
     layout: () => _layout,
     haptics: haptics,
+    audio: audio,
   );
 
   /// The streak's rim light, ember fire, sky warmth and combo badge
@@ -98,8 +111,8 @@ class ChromatileGame extends FlameGame {
   /// The §4.6 game-over sequence and the results card's timing.
   final GameOverSequence gameOver = GameOverSequence();
 
-  /// §4.5 danger state: fewer than 2 tray pieces fit (S27 filters the
-  /// music on it).
+  /// §4.5 danger state: fewer than 2 tray pieces fit; it also filters the
+  /// music.
   final ValueNotifier<bool> danger = ValueNotifier(false);
 
   // The best score when the run started: passing it is the NEW BEST.
@@ -169,7 +182,10 @@ class ChromatileGame extends FlameGame {
     ParticleSystem.dot();
     // The first tray pops in (a frozen scene shows it at rest).
     if (!SceneClock.isFrozen) {
-      player.play(EventTimeline.deal(_state.tray.pieces.length));
+      player.play(
+        EventTimeline.deal(_state.tray.pieces.length),
+        sounds: [SoundMap.deal(Duration.zero)],
+      );
     }
     if (_layout != null && !_ready.isCompleted) _ready.complete();
   }
@@ -220,14 +236,14 @@ class ChromatileGame extends FlameGame {
         pendingBefore: before.prismPending,
         bigClearLines: engine.config.bigClearLines,
       );
-      player.play(timeline);
+      player.play(timeline, sounds: SoundMap.forMove(result, timeline));
       lastTimeline = timeline;
       // The score counts up as the move resolves (after the landing, or a
       // Prism Piece's recolor wave).
       ticker.countTo(next.score, delay: timeline.resolveStart);
       if (!_newBestShown && isNewBest) {
         _newBestShown = true;
-        player.play(EventTimeline.newBest());
+        player.play(EventTimeline.newBest(), sounds: [SoundMap.newBest]);
       }
       _updateDanger();
       if (result.isGameOver) {
@@ -263,7 +279,10 @@ class ChromatileGame extends FlameGame {
     _updateDanger();
     player
       ..clear()
-      ..play(EventTimeline.deal(_state.tray.pieces.length));
+      ..play(
+        EventTimeline.deal(_state.tray.pieces.length),
+        sounds: [SoundMap.deal(Duration.zero)],
+      );
     _states.add(_state);
   }
 

@@ -4,6 +4,7 @@ import '../../core/model/chroma_color.dart';
 import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import 'gem_knob.dart';
+import 'ui_feedback.dart';
 
 /// A glass toggle (BUILD_PLAN §6.1): a recessed glass track with a gem
 /// knob that slides across and lights up (verdant) when on.
@@ -34,7 +35,12 @@ class GlassToggle extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? () => onChanged!(!value) : null,
+        onTap: enabled
+            ? () {
+                UiFeedback.of(context);
+                onChanged!(!value);
+              }
+            : null,
         child: Opacity(
           opacity: enabled ? 1 : 0.42,
           child: SizedBox(
