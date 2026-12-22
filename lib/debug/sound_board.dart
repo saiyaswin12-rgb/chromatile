@@ -98,7 +98,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   );
 
   static String _name(Sfx s) => switch (s) {
-    Sfx.prismArrive => 'prism arrive',
+    Sfx.prismArrive => 'arrive',
     Sfx.newBest => 'new best',
     Sfx.gameOver => 'game over',
     Sfx.uiTap => 'UI tap',
@@ -159,7 +159,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
       ],
     );
     Widget button(String label, VoidCallback onTap) =>
-        _PadButton(label: label, onTap: onTap);
+        GlassButton(label: label, height: 38, expand: true, onTap: onTap);
     final track = _audio.track;
     return SkyBackground(
       child: SafeArea(
@@ -203,17 +203,21 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
                     ],
                   ),
                 ),
-                if (_audio.deviceSilent)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Your phone is on silent or vibrate, so the game is '
-                      'muted. Turn the ringer on to listen.',
-                      style: Typography.bodyRegular.copyWith(
-                        color: Tokens.gold,
-                      ),
-                    ),
-                  ),
+                ValueListenableBuilder(
+                  valueListenable: _audio.deviceSilent,
+                  builder: (context, silent, _) => silent
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Your phone is on silent or vibrate, so the game '
+                            'is muted. Turn the ringer on to listen.',
+                            style: Typography.bodyRegular.copyWith(
+                              color: Tokens.gold,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
                 const SizedBox(height: 10),
                 GlassPanel(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -289,30 +293,4 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
       ),
     );
   }
-}
-
-/// A glass button whose label shrinks to fit a third of the row.
-class _PadButton extends StatelessWidget {
-  const _PadButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => FittedBox(
-      fit: BoxFit.scaleDown,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: box.maxWidth),
-        child: IntrinsicWidth(
-          child: GlassButton(
-            label: label,
-            height: 44,
-            expand: true,
-            onTap: onTap,
-          ),
-        ),
-      ),
-    ),
-  );
 }

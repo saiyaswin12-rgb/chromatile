@@ -45,7 +45,7 @@ class AudioService {
 
   double _sfxVolume = 1;
   double _musicVolume = 1;
-  bool _deviceSilent = false;
+  final ValueNotifier<bool> _silent = ValueNotifier(false);
   bool _ducked = false;
   bool _background = false;
   bool _danger = false;
@@ -60,7 +60,7 @@ class AudioService {
   bool get danger => _danger;
 
   /// The device is on silent or vibrate: nothing sounds.
-  bool get deviceSilent => _deviceSilent;
+  ValueListenable<bool> get deviceSilent => _silent;
 
   /// Preloads the one-shots and follows the device's silent mode.
   Future<void> init() async {
@@ -106,7 +106,7 @@ class AudioService {
       _lastPlace = v;
     }
     final volume = sfx.volume * gain * _sfxVolume;
-    if (volume <= 0 || _deviceSilent || _ducked || _background) return;
+    if (volume <= 0 || _silent.value || _ducked || _background) return;
     _backend.playSfx(sfx.asset(v), volume);
     if (sfx.ducks) {
       _momentSteps = _stepsIn(Motion.musicMomentDuck);
@@ -218,7 +218,7 @@ class AudioService {
   }
 
   void _applyLanes() {
-    final muted = _deviceSilent || _ducked;
+    final muted = _silent.value || _ducked;
     final base = muted ? 0.0 : musicMix * _musicVolume * _moment;
     for (final MapEntry(key: asset, value: lane) in _lanes.entries) {
       // Equal power, so a crossfade doesn't dip in the middle.
@@ -261,8 +261,8 @@ class AudioService {
   void unlock() => _backend.unlock();
 
   void _setDeviceSilent(bool silent) {
-    if (silent == _deviceSilent) return;
-    _deviceSilent = silent;
+    if (silent == _silent.value) return;
+    _silent.value = silent;
     _applyLanes();
   }
 

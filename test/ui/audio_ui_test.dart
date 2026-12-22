@@ -180,4 +180,20 @@ void main() {
     expect(tester.takeException(), isNull);
     await finish(tester);
   });
+
+  testWidgets('the Sound Board says so when the phone goes silent', (
+    tester,
+  ) async {
+    await tester.runAsync(audio.init);
+    await pump(tester, const SoundBoard());
+    final notice = find.textContaining('on silent or vibrate');
+    expect(notice, findsNothing);
+    backend.changeSilent(true);
+    await tester.pump();
+    expect(notice, findsOneWidget);
+    backend.changeSilent(false);
+    await tester.pump();
+    expect(notice, findsNothing);
+    await finish(tester);
+  });
 }
